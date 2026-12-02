@@ -1,0 +1,8 @@
+$kind: collection
+description: API tests for the Become a Seller flow. Set the collection variables baseUrl, authCookie and webhookSecret before running.
+variables:
+  baseUrl: http://localhost:3000
+  authCookie: ""
+  webhookSecret: ""
+  sessionId: ""
+  lastEventId: ""

@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -50,31 +51,45 @@ public class SupabaseClient {
     if (cookieHeader == null || cookieHeader.isBlank()) {
       return null;
     }
-    // Supabase SSR stores the access token in a cookie whose name contains "auth-token".
-    // We look for any cookie value that looks like a JWT and try it.
+    // @supabase/ssr stores the session in "sb-<ref>-auth-token", split into ".0", ".1", ...
+    // chunks when large. The value is "base64-<base64url JSON>" (or raw JSON in older versions).
+    java.util.TreeMap<Integer, String> chunks = new java.util.TreeMap<>();
+    String whole = null;
     for (String part : cookieHeader.split(";")) {
       String trimmed = part.trim();
       int eq = trimmed.indexOf('=');
-      String value = eq >= 0 ? trimmed.substring(eq + 1).trim() : trimmed;
-      // URL-decode and strip quotes that the browser may add.
-      value = value.replace("%22", "").replace("\"", "").trim();
-      // Supabase stores JSON array like ["base64..."] in newer SSR; handle that.
-      if (value.startsWith("[")) {
-        try {
-          JsonNode arr = objectMapper.readTree(value);
-          if (arr.isArray() && !arr.isEmpty()) {
-            String candidate = arr.get(0).asText("");
-            SupabaseUser user = tryFetchUser(candidate);
-            if (user != null) return user;
-          }
-        } catch (Exception ignored) {
-        }
-        continue;
+      if (eq <= 0) continue;
+      String name = trimmed.substring(0, eq);
+      String value = trimmed.substring(eq + 1);
+      if (!name.startsWith("sb-") || !name.contains("-auth-token")) continue;
+      int idx = name.lastIndexOf("-auth-token");
+      String suffix = name.substring(idx + "-auth-token".length());
+      if (suffix.isEmpty()) {
+        whole = value;
+      } else if (suffix.matches("\\.\\d+")) {
+        chunks.put(Integer.parseInt(suffix.substring(1)), value);
       }
-      SupabaseUser user = tryFetchUser(value);
-      if (user != null) return user;
     }
-    return null;
+    String raw = whole != null ? whole : (chunks.isEmpty() ? null : String.join("", chunks.values()));
+    String token = accessTokenFromSessionCookie(raw);
+    return token == null ? null : tryFetchUser(token);
+  }
+
+  private String accessTokenFromSessionCookie(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    try {
+      String value = java.net.URLDecoder.decode(raw, StandardCharsets.UTF_8);
+      if (value.startsWith("base64-")) {
+        value = new String(
+            java.util.Base64.getUrlDecoder().decode(value.substring(7).replace("=", "")),
+            StandardCharsets.UTF_8);
+      }
+      JsonNode node = objectMapper.readTree(value);
+      if (node.isArray() && !node.isEmpty()) return node.get(0).asText(null);
+      return node.path("access_token").asText(null);
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   public SupabaseUser resolveUser(String authorizationHeader, String cookieHeader) {

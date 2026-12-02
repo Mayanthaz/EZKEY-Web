@@ -1,0 +1,19 @@
+$kind: http-request
+name: Webhook with bad signature -> 401
+url: "{{baseUrl}}/api/webhooks/didit"
+method: POST
+headers:
+  Content-Type: application/json
+  x-timestamp: "{{ts}}"
+  x-signature: "0000000000000000000000000000000000000000000000000000000000000000"
+body:
+  type: text
+  content: '{"webhook_type":"status.updated","session_id":"{{sessionId}}","status":"Approved"}'
+scripts:
+  - type: beforeRequest
+    code: pm.variables.set('ts', Math.floor(Date.now() / 1000).toString());
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Status is 401', () => pm.response.to.have.status(401));
+    language: text/javascript
+order: 1000

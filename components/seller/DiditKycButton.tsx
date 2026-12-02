@@ -1,9 +1,9 @@
 "use client";
 
-import { Loader2, ShieldCheck, AlertCircle, Sparkles, HelpCircle } from "lucide-react";
+import { Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { InbuiltKycModal } from "@/components/seller/InbuiltKycModal";
+import { backendFetch } from "@/lib/backend-fetch";
 
 type DiditKycButtonProps = {
   formId: string;
@@ -12,8 +12,6 @@ type DiditKycButtonProps = {
 type SessionResponse = {
   url?: string;
   sessionId?: string;
-  mode?: "didit" | "inbuilt";
-  diditConfigured?: boolean;
   error?: string;
   message?: string;
 };
@@ -45,16 +43,6 @@ function checkboxChecked(formData: FormData, key: string) {
 export function DiditKycButton({ formId }: DiditKycButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Inbuilt KYC Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalDiditUrl, setModalDiditUrl] = useState<string | null>(null);
-  const [modalSessionId, setModalSessionId] = useState<string | null>(null);
-  const [applicantDetails, setApplicantDetails] = useState({
-    name: "Alexander James Vance",
-    dob: "1995-04-18",
-    docType: "National Identity Card (NIC)",
-  });
 
   async function startKyc() {
     setError(null);
@@ -127,16 +115,10 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
       return;
     }
 
-    setApplicantDetails({
-      name: legalName,
-      dob: dateOfBirth,
-      docType: value(formData, "document_type") || "National Identity Card (NIC)",
-    });
-
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/kyc/didit/session", {
+      const response = await backendFetch("/api/kyc/didit/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -163,37 +145,19 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
 
       const data = await readSessionResponse(response);
 
-      if (data.url) {
-        setModalDiditUrl(data.url);
-        setModalSessionId(data.sessionId || null);
-        setIsModalOpen(true);
-      } else if (data.sessionId) {
-        setModalDiditUrl(null);
-        setModalSessionId(data.sessionId);
-        setIsModalOpen(true);
-      } else if (response.status === 401) {
-        setError(data.error || "Please log in to initiate seller KYC.");
-      } else {
-        // Launch Inbuilt Scanner fallback
-        setModalDiditUrl(null);
-        setModalSessionId("inbuilt_session");
-        setIsModalOpen(true);
+      if (response.ok && data.url) {
+        // Hand off to Didit's hosted verification. Didit redirects back to
+        // /become-a-seller/kyc-result, which polls the backend for the decision.
+        window.location.assign(data.url);
+        return;
       }
+      setError(data.error || "Unable to start identity verification. Please try again.");
     } catch {
-      // Offline fallback: launch Inbuilt Camera Scanner directly
-      setModalDiditUrl(null);
-      setModalSessionId("inbuilt_offline");
-      setIsModalOpen(true);
+      setError("Unable to reach the verification service. Please try again.");
     } finally {
       setIsLoading(false);
     }
   }
-
-  const openDirectInbuiltScanner = () => {
-    setModalDiditUrl(null);
-    setModalSessionId(`inbuilt_${Date.now()}`);
-    setIsModalOpen(true);
-  };
 
   return (
     <>
@@ -211,19 +175,10 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
               ) : (
                 <ShieldCheck className="h-4 w-4 text-neon-green" />
               )}
-              {isLoading ? "Starting Verification..." : "Launch Inbuilt KYC Verification"}
+              {isLoading ? "Starting Verification..." : "Start Identity Verification"}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={openDirectInbuiltScanner}
-            className="px-4 py-3 text-xs font-semibold rounded-xl border border-neon-blue/40 bg-neon-blue/10 hover:bg-neon-blue/20 text-neon-blue transition-all flex items-center gap-1.5"
-            title="Open camera document & face liveness scanner immediately"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Quick Camera Scanner
-          </button>
         </div>
 
         {error && (
@@ -241,16 +196,6 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
         )}
       </div>
 
-      {/* Embedded Inbuilt KYC Verification Modal */}
-      <InbuiltKycModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        diditUrl={modalDiditUrl}
-        sessionId={modalSessionId}
-        applicantName={applicantDetails.name}
-        applicantDob={applicantDetails.dob}
-        applicantDocument={applicantDetails.docType}
-      />
     </>
   );
 }

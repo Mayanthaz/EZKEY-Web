@@ -2,6 +2,12 @@
 workspace:
   id: e247eb24-9b78-4bc5-9a20-4cb590888711
 
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/EZKEY - Become a Seller (KYC): 3e06ad50-1d3c-456b-8f9d-fc4b55c4660f
+
 # All resources in the `postman/` folder are automatically registered in Local View.
 # Point to additional files outside the `postman/` folder to register them individually. Example:
 #localResources:

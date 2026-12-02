@@ -1,0 +1,15 @@
+$kind: http-request
+name: Get status by sessionId -> 200
+url: "{{baseUrl}}/api/kyc/didit/status?sessionId={{sessionId}}"
+method: GET
+headers:
+  Cookie: "{{authCookie}}"
+queryParams:
+  sessionId: "{{sessionId}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      pm.test('Same sessionId', () => pm.expect(pm.response.json().sessionId).to.eql(pm.collectionVariables.get('sessionId')));
+    language: text/javascript
+order: 3000

@@ -14,6 +14,16 @@ const nextConfig: NextConfig = {
         source: "/admin-api/:path*",
         destination: `${backend}/api/admin/:path*`,
       },
+      {
+        // Seller KYC (Didit session + status) is handled by the Spring Boot backend.
+        source: "/api/kyc/didit/:path*",
+        destination: `${backend}/api/kyc/didit/:path*`,
+      },
+      {
+        // Didit webhook deliveries are verified and processed by the backend.
+        source: "/api/webhooks/didit",
+        destination: `${backend}/api/webhooks/didit`,
+      },
     ];
   },
 

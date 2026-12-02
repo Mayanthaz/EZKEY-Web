@@ -4,6 +4,7 @@ import { CheckCircle, Clock, Loader2, ShieldAlert, XCircle } from "lucide-react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { backendFetch } from "@/lib/backend-fetch";
 
 type KycStatusResponse = {
   sessionId?: string;
@@ -75,7 +76,7 @@ export function KycResultStatus() {
         const url = sessionId
           ? `/api/kyc/didit/status?sessionId=${encodeURIComponent(sessionId)}`
           : "/api/kyc/didit/status";
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await backendFetch(url, { signal: controller.signal });
         const data = (await response.json()) as KycStatusResponse;
 
         setResult(response.ok ? data : { error: data.error || "Unable to load status." });
