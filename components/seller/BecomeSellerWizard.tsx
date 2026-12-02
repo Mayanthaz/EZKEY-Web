@@ -211,11 +211,11 @@ export function BecomeSellerWizard() {
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-neon-green animate-pulse" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-neon-green">
+              <span className="text-sm font-semibold uppercase tracking-wider text-neon-green">
                 Merchant Verification Portal
               </span>
               <span className="text-muted-foreground/40">•</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 Step {currentStep} of 3
               </span>
             </div>
@@ -233,10 +233,10 @@ export function BecomeSellerWizard() {
               onClick={handleReset}
               variant="ghost"
               size="sm"
-              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2.5"
+              className="text-sm text-muted-foreground hover:text-foreground h-10 px-3"
               title="Clear all fields"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-5 h-5" />
             </Button>
           </div>
         </div>
@@ -277,7 +277,7 @@ export function BecomeSellerWizard() {
                   if (!payoutCountry && country) setPayoutCountry(country);
                   setCurrentStep(step.num);
                 }}
-                className={`relative flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
+                className={`relative flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
                   isActive
                     ? "bg-neon-purple/15 border-neon-purple shadow-md shadow-neon-purple/10"
                     : step.isComplete
@@ -286,7 +286,7 @@ export function BecomeSellerWizard() {
                 }`}
               >
                 <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-sm font-bold ${
                     isActive
                       ? "bg-neon-purple text-white shadow"
                       : step.isComplete
@@ -297,10 +297,10 @@ export function BecomeSellerWizard() {
                   {step.isComplete ? <Check className="w-4 h-4 stroke-[3]" /> : step.num}
                 </div>
                 <div className="hidden sm:block min-w-0">
-                  <div className="text-xs font-bold truncate text-foreground flex items-center gap-1.5">
+                  <div className="text-sm font-bold truncate text-foreground flex items-center gap-1.5">
                     {step.title}
                   </div>
-                  <div className="text-[11px] text-muted-foreground truncate">
+                  <div className="text-[13px] text-muted-foreground truncate">
                     {step.desc}
                   </div>
                 </div>
@@ -310,14 +310,14 @@ export function BecomeSellerWizard() {
         </div>
 
         {/* Live Field Completion Progress Bar */}
-        <div className="mt-4 pt-3 border-t border-cyber-border/40 flex items-center justify-between text-xs text-muted-foreground">
+        <div className="mt-4 pt-3 border-t border-cyber-border/40 flex items-center justify-between text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <span>Form Completion:</span>
             <span className="font-semibold text-foreground">{progressPercent}%</span>
-            <span className="text-[11px]">({completedFieldsCount}/{totalRequiredFields} core fields)</span>
+            <span className="text-[13px]">({completedFieldsCount}/{totalRequiredFields} core fields)</span>
           </div>
           {progressPercent === 100 && (
-            <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-[10px] py-0 px-2">
+            <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-xs py-0 px-2">
               Ready to submit
             </Badge>
           )}
@@ -332,7 +332,7 @@ export function BecomeSellerWizard() {
         <div className={currentStep === 1 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
           <div className="p-4 rounded-xl border border-neon-purple/20 bg-neon-purple/5 flex items-start gap-3">
             <UserRound className="w-5 h-5 text-neon-purple shrink-0 mt-0.5" />
-            <div className="text-xs">
+            <div className="text-sm">
               <p className="font-bold text-foreground">Personal Identity & Public Store Identity</p>
               <p className="text-muted-foreground mt-0.5 leading-relaxed">
                 Provide your legal identity as documented on government identification. Your public store name will be displayed to buyers on listings.
@@ -342,11 +342,11 @@ export function BecomeSellerWizard() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Legal Full Name <span className="text-red-400">*</span></span>
                 {legalName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -355,19 +355,19 @@ export function BecomeSellerWizard() {
                 value={legalName}
                 onChange={(e) => setLegalName(e.target.value)}
                 placeholder="e.g. Alexander John Doe"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Must match the name shown on your government identity card.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Seller Contact Email <span className="text-red-400">*</span></span>
                 {email.includes("@") && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -377,15 +377,15 @@ export function BecomeSellerWizard() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seller@yourdomain.com"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Order alerts, key delivery notices, and payout confirmations arrive here.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Mobile Phone Number
               </label>
               <Input
@@ -393,19 +393,19 @@ export function BecomeSellerWizard() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+1 (555) 234-5678"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Used for urgent order notifications and KYC SMS verification.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Country / Jurisdiction <span className="text-red-400">*</span></span>
                 {country.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -414,18 +414,18 @@ export function BecomeSellerWizard() {
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 placeholder="e.g. United States, Germany, United Kingdom"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
             </div>
           </div>
 
           <div className="border-t border-cyber-border/40 pt-5 grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Public Store / Vendor Name <span className="text-red-400">*</span></span>
                 {storeName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Set
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Set
                   </span>
                 )}
               </label>
@@ -434,19 +434,19 @@ export function BecomeSellerWizard() {
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
                 placeholder="e.g. Apex Digital Vault"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 This public brand name appears on your listings and seller profile.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Seller Account Classification
               </label>
               <Select value={sellerType} onValueChange={setSellerType}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
+                <SelectTrigger className="w-full !h-11 px-4 text-[15px] bg-cyber-surface/60 border-cyber-border">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -463,10 +463,10 @@ export function BecomeSellerWizard() {
           {/* Product Category Selection */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 What products do you intend to list? <span className="text-red-400">*</span>
               </label>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {selectedCategories.length} selected
               </span>
             </div>
@@ -477,7 +477,7 @@ export function BecomeSellerWizard() {
                 return (
                   <label
                     key={cat.id}
-                    className={`relative flex flex-col p-3 rounded-xl border text-xs cursor-pointer transition-all select-none ${
+                    className={`relative flex flex-col p-4 rounded-xl border text-sm cursor-pointer transition-all select-none ${
                       isChecked
                         ? "bg-neon-purple/15 text-foreground border-neon-purple shadow-sm"
                         : "bg-white/[0.02] text-muted-foreground border-cyber-border hover:border-white/20"
@@ -492,19 +492,19 @@ export function BecomeSellerWizard() {
                       className="hidden"
                     />
                     <div className="flex items-center justify-between">
-                      <span className="text-base">{cat.icon}</span>
+                      <span className="text-xl">{cat.icon}</span>
                       <div
-                        className={`w-4 h-4 rounded-full flex items-center justify-center border text-[9px] ${
+                        className={`w-5 h-5 rounded-full flex items-center justify-center border text-[11px] ${
                           isChecked
                             ? "bg-neon-purple border-neon-purple text-white"
                             : "border-cyber-border bg-cyber-surface"
                         }`}
                       >
-                        {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
                       </div>
                     </div>
                     <span className="font-bold text-foreground mt-2">{cat.label}</span>
-                    <span className="text-[10px] text-muted-foreground line-clamp-1 mt-0.5">
+                    <span className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
                       {cat.desc}
                     </span>
                   </label>
@@ -517,10 +517,10 @@ export function BecomeSellerWizard() {
             <Button
               type="button"
               onClick={goToNextStep}
-              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold px-6 shadow-lg shadow-neon-purple/20"
+              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold h-11 px-7 text-[15px] shadow-lg shadow-neon-purple/20"
             >
               Continue to Step 2
-              <ArrowRight className="w-4 h-4 ml-2" />
+              <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
           </div>
         </div>
@@ -529,7 +529,7 @@ export function BecomeSellerWizard() {
         <div className={currentStep === 2 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
           <div className="p-4 rounded-xl border border-neon-blue/20 bg-neon-blue/5 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-neon-blue shrink-0 mt-0.5" />
-            <div className="text-xs">
+            <div className="text-sm">
               <p className="font-bold text-foreground">KYC Identity Documents & Sourcing Strategy</p>
               <p className="text-muted-foreground mt-0.5 leading-relaxed">
                 Prepare your identity document for automated verification via Didit biometric scan. Specify your digital fulfillment process.
@@ -539,11 +539,11 @@ export function BecomeSellerWizard() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Date of Birth <span className="text-red-400">*</span></span>
                 {dateOfBirth.length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -552,19 +552,19 @@ export function BecomeSellerWizard() {
                 type="date"
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Merchants must be 18+ years of age to contractually trade on EZKEY.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Primary Identity Document Type <span className="text-red-400">*</span>
               </label>
               <Select value={documentType} onValueChange={setDocumentType}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
+                <SelectTrigger className="w-full !h-11 px-4 text-[15px] bg-cyber-surface/60 border-cyber-border">
                   <SelectValue placeholder="Select ID document" />
                 </SelectTrigger>
                 <SelectContent>
@@ -581,7 +581,7 @@ export function BecomeSellerWizard() {
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Residential / Operating Business Address
               </label>
               <Input
@@ -589,16 +589,16 @@ export function BecomeSellerWizard() {
                 value={residentialAddress}
                 onChange={(e) => setResidentialAddress(e.target.value)}
                 placeholder="Street address, City, Postal Code, Country"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Fulfillment & Delivery Plan <span className="text-red-400">*</span></span>
                 {deliveryPlan.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Outlined
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Outlined
                   </span>
                 )}
               </label>
@@ -608,9 +608,9 @@ export function BecomeSellerWizard() {
                 value={deliveryPlan}
                 onChange={(e) => setDeliveryPlan(e.target.value)}
                 placeholder="Describe how keys or digital assets will be sourced, stocked, and delivered to buyers."
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="px-4 text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Mention if you will use EZKEY&apos;s automated key inventory vault or manual order delivery.
               </p>
             </div>
@@ -619,23 +619,23 @@ export function BecomeSellerWizard() {
           {/* Optional Business Details */}
           {sellerType === "registered_business" && (
             <div className="p-4 rounded-xl bg-white/[0.02] border border-cyber-border space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-neon-blue">
+              <div className="flex items-center gap-2 text-sm font-semibold text-neon-blue">
                 <Building2 className="w-4 h-4" />
                 Corporate Entity Details
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Registered Company Name</label>
+                  <label className="text-sm text-muted-foreground">Registered Company Name</label>
                   <Input
                     name="business_name"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="e.g. Apex Digital LLC"
-                    className="bg-cyber-surface/60 border-cyber-border"
+                    className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Registration or Tax Identification
                   </label>
                   <Input
@@ -643,14 +643,14 @@ export function BecomeSellerWizard() {
                     value={registrationNumber}
                     onChange={(e) => setRegistrationNumber(e.target.value)}
                     placeholder="e.g. EIN / VAT / Company Registration Number"
-                    className="bg-cyber-surface/60 border-cyber-border"
+                    className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border"
                   />
                 </div>
               </div>
             </div>
           )}
 
-          <div className="p-4 rounded-xl bg-neon-blue/5 border border-neon-blue/20 flex items-start gap-3 text-xs">
+          <div className="p-4 rounded-xl bg-neon-blue/5 border border-neon-blue/20 flex items-start gap-3 text-sm">
             <Camera className="w-5 h-5 text-neon-blue shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-foreground">
@@ -667,18 +667,18 @@ export function BecomeSellerWizard() {
               type="button"
               variant="outline"
               onClick={() => setCurrentStep(1)}
-              className="border-cyber-border"
+              className="h-11 px-6 text-[15px] border-cyber-border"
             >
-              <ArrowLeft className="w-4 h-4 mr-2" />
+              <ArrowLeft className="w-5 h-5 mr-2" />
               Previous Step
             </Button>
             <Button
               type="button"
               onClick={goToNextStep}
-              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold px-6 shadow-lg shadow-neon-purple/20"
+              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold h-11 px-7 text-[15px] shadow-lg shadow-neon-purple/20"
             >
               Continue to Step 3
-              <ArrowRight className="w-4 h-4 ml-2" />
+              <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
           </div>
         </div>
@@ -687,7 +687,7 @@ export function BecomeSellerWizard() {
         <div className={currentStep === 3 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
           <div className="p-4 rounded-xl border border-neon-green/20 bg-neon-green/5 flex items-start gap-3">
             <WalletCards className="w-5 h-5 text-neon-green shrink-0 mt-0.5" />
-            <div className="text-xs">
+            <div className="text-sm">
               <p className="font-bold text-foreground">Payout Destination, Application Review & Submission</p>
               <p className="text-muted-foreground mt-0.5 leading-relaxed">
                 Connect your preferred payout rail. Escrow proceeds will be transferred to this account. Review your application summary before launching KYC.
@@ -698,11 +698,11 @@ export function BecomeSellerWizard() {
           {/* Payout Details */}
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Preferred Payout Rail <span className="text-red-400">*</span>
               </label>
               <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
+                <SelectTrigger className="w-full !h-11 px-4 text-[15px] bg-cyber-surface/60 border-cyber-border">
                   <SelectValue placeholder="Select payout method" />
                 </SelectTrigger>
                 <SelectContent>
@@ -715,11 +715,11 @@ export function BecomeSellerWizard() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Payout Jurisdiction / Country <span className="text-red-400">*</span></span>
                 {payoutCountry.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -728,16 +728,16 @@ export function BecomeSellerWizard() {
                 value={payoutCountry}
                 onChange={(e) => setPayoutCountry(e.target.value)}
                 placeholder="e.g. United States"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+              <label className="text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>Account Holder Legal Name <span className="text-red-400">*</span></span>
                 {accountHolderName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
+                  <span className="text-xs text-neon-green flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Valid
                   </span>
                 )}
               </label>
@@ -746,9 +746,9 @@ export function BecomeSellerWizard() {
                 value={accountHolderName}
                 onChange={(e) => setAccountHolderName(e.target.value)}
                 placeholder="Must match your legal identity or verified business"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
+                className="h-11 px-4 text-[15px] md:text-[15px] bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Payout destination names that mismatch verified KYC details will be flagged by compliance.
               </p>
             </div>
@@ -766,45 +766,45 @@ export function BecomeSellerWizard() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(1)}
-                className="text-xs text-neon-purple hover:underline"
+                className="text-sm text-neon-purple hover:underline"
               >
                 Edit Details
               </button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
+            <div className="grid gap-3 sm:grid-cols-2 text-sm">
+              <div className="p-3.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
+                <span className="text-xs text-muted-foreground uppercase tracking-wide block">
                   Public Store Name
                 </span>
                 <span className="font-semibold text-foreground">
                   {storeName || <em className="text-muted-foreground/60">Not set yet</em>}
                 </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5">
+                <span className="text-[13px] text-muted-foreground block mt-0.5">
                   Type: {sellerType === "registered_business" ? "Corporate Entity" : "Individual Merchant"}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
+              <div className="p-3.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
+                <span className="text-xs text-muted-foreground uppercase tracking-wide block">
                   Applicant Legal Identity
                 </span>
                 <span className="font-semibold text-foreground">
                   {legalName || <em className="text-muted-foreground/60">Not set yet</em>}
                 </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5">
+                <span className="text-[13px] text-muted-foreground block mt-0.5">
                   {email || "No email"} • {country || "No country"}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
+              <div className="p-3.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
+                <span className="text-xs text-muted-foreground uppercase tracking-wide block">
                   Listing Categories
                 </span>
                 <div className="flex flex-wrap gap-1 mt-1">
                   {selectedCategories.length > 0 ? (
                     selectedCategories.map((c) => (
-                      <Badge key={c} variant="outline" className="text-[10px] py-0 px-1.5 border-neon-purple/40">
+                      <Badge key={c} variant="outline" className="text-xs py-0 px-1.5 border-neon-purple/40">
                         {c}
                       </Badge>
                     ))
@@ -814,14 +814,14 @@ export function BecomeSellerWizard() {
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
+              <div className="p-3.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
+                <span className="text-xs text-muted-foreground uppercase tracking-wide block">
                   Payout Rail & Holder
                 </span>
                 <span className="font-semibold text-foreground capitalize">
                   {payoutMethod.replace("_", " ")} ({payoutCountry || "Country"})
                 </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5 truncate">
+                <span className="text-[13px] text-muted-foreground block mt-0.5 truncate">
                   Holder: {accountHolderName || legalName || "Not set"}
                 </span>
               </div>
@@ -831,14 +831,14 @@ export function BecomeSellerWizard() {
           {/* Seller Rules Agreement */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+              <label className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <FileCheck2 className="w-4 h-4 text-neon-green" />
                 Platform Seller Rules & Code of Conduct
               </label>
               <button
                 type="button"
                 onClick={handleSelectAllRules}
-                className="text-xs text-neon-purple hover:underline font-medium"
+                className="text-sm text-neon-purple hover:underline font-medium"
               >
                 {acceptedRules.length === SELLER_RULES.length
                   ? "Deselect All"
@@ -852,7 +852,7 @@ export function BecomeSellerWizard() {
                 return (
                   <label
                     key={idx}
-                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all select-none ${
+                    className={`flex items-start gap-3 p-4 rounded-xl border text-sm cursor-pointer transition-all select-none ${
                       isChecked
                         ? "bg-neon-green/5 border-neon-green/30 text-foreground"
                         : "bg-white/[0.01] border-cyber-border text-muted-foreground hover:border-white/20"
@@ -866,7 +866,7 @@ export function BecomeSellerWizard() {
                       onChange={() => toggleRule(rule)}
                       className="mt-0.5 rounded border-cyber-border text-neon-purple focus:ring-neon-purple shrink-0"
                     />
-                    <span className="leading-relaxed text-[11px]">{rule}</span>
+                    <span className="leading-relaxed text-[13px]">{rule}</span>
                   </label>
                 );
               })}
@@ -874,7 +874,7 @@ export function BecomeSellerWizard() {
           </div>
 
           {/* KYC Consent Checkbox */}
-          <label className="flex items-start gap-3 p-4 rounded-xl border border-neon-blue/20 bg-neon-blue/5 text-xs text-muted-foreground cursor-pointer select-none">
+          <label className="flex items-start gap-3 p-4 rounded-xl border border-neon-blue/20 bg-neon-blue/5 text-sm text-muted-foreground cursor-pointer select-none">
             <input
               type="checkbox"
               name="kyc_consent"
@@ -892,14 +892,14 @@ export function BecomeSellerWizard() {
           <div className="p-6 rounded-2xl border border-neon-purple/30 bg-gradient-to-r from-neon-purple/15 via-cyber-surface/60 to-transparent flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
             <div>
               <div className="flex items-center gap-2">
-                <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-[10px]">
+                <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-xs">
                   All Steps Ready
                 </Badge>
-                <span className="text-xs font-semibold text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   Launch Verification
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground mt-1 max-w-md leading-relaxed">
+              <p className="text-sm text-muted-foreground mt-1 max-w-md leading-relaxed">
                 Submitting starts your secure, camera-enabled Didit identity verification session. Once approved, your Seller Dashboard and key inventory vaults unlock immediately.
               </p>
             </div>
@@ -912,9 +912,9 @@ export function BecomeSellerWizard() {
               type="button"
               variant="outline"
               onClick={() => setCurrentStep(2)}
-              className="border-cyber-border"
+              className="h-11 px-6 text-[15px] border-cyber-border"
             >
-              <ArrowLeft className="w-4 h-4 mr-2" />
+              <ArrowLeft className="w-5 h-5 mr-2" />
               Previous Step
             </Button>
           </div>

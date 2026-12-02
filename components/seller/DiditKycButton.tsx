@@ -203,7 +203,7 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
             type="button"
             onClick={startKyc}
             disabled={isLoading}
-            className="btn-neon shrink-0 text-sm !px-7 !py-3.5 disabled:cursor-not-allowed disabled:opacity-70 shadow-lg shadow-neon-purple/20"
+            className="btn-neon shrink-0 text-[15px] !px-7 !py-3.5 disabled:cursor-not-allowed disabled:opacity-70 shadow-lg shadow-neon-purple/20"
           >
             <span className="relative z-10 flex items-center gap-2">
               {isLoading ? (

@@ -129,7 +129,7 @@ export default function BecomeSellerPage() {
                   <h3 className="font-display text-sm font-bold text-foreground">
                     Required Checklist
                   </h3>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     Have these ready before starting
                   </p>
                 </div>
@@ -137,11 +137,11 @@ export default function BecomeSellerPage() {
 
               <div className="space-y-3.5">
                 {requiredDocuments.map((doc, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs">
+                  <div key={idx} className="flex items-start gap-2.5 text-sm">
                     <CheckCircle className="w-4 h-4 text-neon-green shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold text-foreground">{doc.title}</p>
-                      <p className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">
+                      <p className="text-[13px] text-muted-foreground leading-relaxed mt-0.5">
                         {doc.desc}
                       </p>
                     </div>
@@ -160,7 +160,7 @@ export default function BecomeSellerPage() {
                   <h3 className="font-display text-sm font-bold text-foreground">
                     Review Pipeline
                   </h3>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     Expected processing times
                   </p>
                 </div>
@@ -172,13 +172,13 @@ export default function BecomeSellerPage() {
                   return (
                     <div
                       key={stage.label}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-cyber-border bg-white/[0.01] text-xs"
+                      className="flex items-center justify-between p-3 rounded-xl border border-cyber-border bg-white/[0.01] text-sm"
                     >
                       <div className="flex items-center gap-2">
-                        <Icon className="w-3.5 h-3.5 text-neon-purple shrink-0" />
+                        <Icon className="w-4 h-4 text-neon-purple shrink-0" />
                         <span className="font-medium text-foreground">{stage.label}</span>
                       </div>
-                      <span className="text-[11px] text-neon-green font-semibold">
+                      <span className="text-[13px] text-neon-green font-semibold">
                         {stage.time}
                       </span>
                     </div>
@@ -191,11 +191,11 @@ export default function BecomeSellerPage() {
             <div className="p-4 rounded-2xl border border-cyber-border bg-white/[0.01] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Headphones className="w-4 h-4 text-neon-purple" />
-                <span className="text-xs text-muted-foreground">Need help onboarding?</span>
+                <span className="text-sm text-muted-foreground">Need help onboarding?</span>
               </div>
               <Link
                 href="/contact"
-                className="text-xs font-semibold text-neon-purple hover:underline"
+                className="text-sm font-semibold text-neon-purple hover:underline"
               >
                 Contact Support
               </Link>
@@ -227,7 +227,7 @@ export default function BecomeSellerPage() {
                   <span className="flex h-1.5 w-1.5 rounded-full bg-neon-purple shrink-0" />
                   {faq.q}
                 </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed pl-3.5">
+                <p className="text-sm text-muted-foreground leading-relaxed pl-3.5">
                   {faq.a}
                 </p>
               </div>
