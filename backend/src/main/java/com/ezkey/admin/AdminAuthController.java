@@ -66,7 +66,9 @@ public class AdminAuthController {
   @PostMapping("/logout")
   public Map<String, Object> logout(HttpServletRequest request, HttpServletResponse response) {
     requireCsrfHeader(request);
-    auth.forget(AdminAuthInterceptor.cookie(request, AdminAuthInterceptor.ACCESS_COOKIE));
+    auth.signOut(
+        AdminAuthInterceptor.cookie(request, AdminAuthInterceptor.ACCESS_COOKIE),
+        AdminAuthInterceptor.cookie(request, AdminAuthInterceptor.REFRESH_COOKIE));
     clearSessionCookies(response);
     return Map.of("ok", true);
   }

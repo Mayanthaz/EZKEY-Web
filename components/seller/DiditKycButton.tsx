@@ -3,7 +3,7 @@
 import { Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { InbuiltKycModal } from "@/components/seller/InbuiltKycModal";
+import { backendFetch } from "@/lib/backend-fetch";
 
 type DiditKycButtonProps = {
   formId: string;
@@ -12,8 +12,6 @@ type DiditKycButtonProps = {
 type SessionResponse = {
   url?: string;
   sessionId?: string;
-  mode?: "didit" | "inbuilt";
-  diditConfigured?: boolean;
   error?: string;
   message?: string;
 };
@@ -45,16 +43,6 @@ function checkboxChecked(formData: FormData, key: string) {
 export function DiditKycButton({ formId }: DiditKycButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Inbuilt KYC Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalDiditUrl, setModalDiditUrl] = useState<string | null>(null);
-  const [modalSessionId, setModalSessionId] = useState<string | null>(null);
-  const [applicantDetails, setApplicantDetails] = useState({
-    name: "Alexander James Vance",
-    dob: "1995-04-18",
-    docType: "National Identity Card (NIC)",
-  });
 
   async function startKyc() {
     setError(null);
@@ -127,16 +115,10 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
       return;
     }
 
-    setApplicantDetails({
-      name: legalName,
-      dob: dateOfBirth,
-      docType: value(formData, "document_type") || "National Identity Card (NIC)",
-    });
-
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/kyc/didit/session", {
+      const response = await backendFetch("/api/kyc/didit/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -165,11 +147,13 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
 
       // Identity must be checked by Didit (then reviewed by an admin). There is no fallback that
       // skips Didit: the old fallbacks opened a simulated scanner that self-approved the seller.
-      if (data.url) {
-        setModalDiditUrl(data.url);
-        setModalSessionId(data.sessionId || null);
-        setIsModalOpen(true);
-      } else if (response.status === 401) {
+      if (response.ok && data.url) {
+        // Hand off to Didit's hosted verification. Didit redirects back to
+        // /become-a-seller/kyc-result, which polls the backend for the decision.
+        window.location.assign(data.url);
+        return;
+      }
+      if (response.status === 401) {
         setError(data.error || "Please log in to initiate seller KYC.");
       } else {
         setError(
@@ -221,17 +205,6 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
           </div>
         )}
       </div>
-
-      {/* Embedded Inbuilt KYC Verification Modal */}
-      <InbuiltKycModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        diditUrl={modalDiditUrl}
-        sessionId={modalSessionId}
-        applicantName={applicantDetails.name}
-        applicantDob={applicantDetails.dob}
-        applicantDocument={applicantDetails.docType}
-      />
     </>
   );
 }

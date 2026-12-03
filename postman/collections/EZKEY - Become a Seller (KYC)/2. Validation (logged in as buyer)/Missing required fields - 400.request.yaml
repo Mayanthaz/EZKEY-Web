@@ -1,0 +1,25 @@
+$kind: http-request
+name: Missing required fields -> 400
+url: "{{baseUrl}}/api/kyc/didit/session"
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: "{{authCookie}}"
+body:
+  type: text
+  content: |-
+    {
+      "productCategories": []
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 400', () => pm.response.to.have.status(400));
+      pm.test('Lists the missing fields', () => {
+        const err = pm.response.json().error;
+        pm.expect(err).to.include('Please complete');
+        pm.expect(err).to.include('legal name');
+        pm.expect(err).to.include('store name');
+      });
+    language: text/javascript
+order: 2000

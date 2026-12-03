@@ -143,6 +143,54 @@ public class AdminAuthService {
     }
   }
 
+  /**
+   * Ends the Supabase session so the refresh token can no longer mint new access tokens. If the
+   * access token has already expired, it is first exchanged via the refresh token so the session
+   * can still be revoked. Best effort: failures are logged, never thrown, so logout always succeeds
+   * locally.
+   */
+  public void signOut(String accessToken, String refreshToken) {
+    forget(accessToken);
+    if (!props.hasEnvVars()) {
+      return;
+    }
+    if (accessToken != null && !accessToken.isBlank() && logoutRequest(accessToken)) {
+      return;
+    }
+    if (refreshToken == null || refreshToken.isBlank()) {
+      return;
+    }
+    ObjectNode payload = mapper.createObjectNode();
+    payload.put("refresh_token", refreshToken);
+    JsonNode body = tokenRequest("refresh_token", payload);
+    String fresh = body == null ? null : body.path("access_token").asText(null);
+    if (fresh == null || !logoutRequest(fresh)) {
+      log.warn("Could not revoke Supabase session on admin logout");
+    }
+  }
+
+  /** POST /auth/v1/logout (scope=local: only this session). True on success. */
+  private boolean logoutRequest(String accessToken) {
+    try {
+      HttpRequest req =
+          HttpRequest.newBuilder()
+              .uri(URI.create(props.getSupabase().getUrl() + "/auth/v1/logout?scope=local"))
+              .header("apikey", props.getSupabase().getAnonKey())
+              .header("Authorization", "Bearer " + accessToken)
+              .POST(HttpRequest.BodyPublishers.noBody())
+              .timeout(Duration.ofSeconds(10))
+              .build();
+      HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
+      return res.statusCode() == 204 || res.statusCode() == 200;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    } catch (Exception e) {
+      log.warn("Supabase logout request failed: {}", e.toString());
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------- internals
 
   private Session toSession(JsonNode body) {

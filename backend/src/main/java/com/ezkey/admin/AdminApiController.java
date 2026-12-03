@@ -189,7 +189,7 @@ public class AdminApiController {
       @RequestParam(required = false) String status) {
     StringBuilder query = new StringBuilder(
         "select=id,user_id,status,application_status,verification_url,submitted_details,"
-            + "created_at,approved_at,rejected_at,user:profiles(username,display_name,role)"
+            + "created_at,approved_at,rejected_at,user:profiles!seller_verifications_user_id_fkey(username,display_name,role)"
             + "&order=created_at.desc");
     if (status != null && !status.isBlank()) {
       query.append("&application_status=eq.").append(requireIn(status, VERIFICATION_STATUSES, "status"));
