@@ -1,32 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
-  UserRound,
-  Store,
-  ShieldCheck,
-  WalletCards,
-  CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Camera,
+  AlertCircle,
+  AppWindow,
   Building2,
-  Sparkles,
-  FileCheck2,
+  Camera,
   Check,
+  Coins,
+  KeyRound,
+  Rocket,
   RotateCcw,
-  Mail,
-  Globe,
-  Calendar,
-  CreditCard,
-  Layers,
-  HelpCircle,
+  Ticket,
+  UserRound,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -35,15 +27,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DiditKycButton } from "@/components/seller/DiditKycButton";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const CATEGORIES = [
-  { id: "Digital keys", label: "Digital keys", icon: "🔑", desc: "Steam, Epic, Xbox, PSN codes" },
-  { id: "Digital apps", label: "Digital apps", icon: "📱", desc: "Software, utilities & tools" },
-  { id: "Vouchers", label: "Vouchers", icon: "🎟️", desc: "Gift cards, balance codes" },
-  { id: "Accounts", label: "Accounts", icon: "👤", desc: "Gaming & streaming accounts" },
-  { id: "Digital credits", label: "Digital credits", icon: "💳", desc: "In-game coins & wallet topups" },
-  { id: "Digital services", label: "Digital services", icon: "🚀", desc: "Activation, boosting, setup" },
+  { id: "Digital keys", label: "Digital keys", icon: KeyRound, desc: "Steam, Epic, Xbox, PSN codes" },
+  { id: "Digital apps", label: "Digital apps", icon: AppWindow, desc: "Software, utilities and tools" },
+  { id: "Vouchers", label: "Vouchers", icon: Ticket, desc: "Gift cards, balance codes" },
+  { id: "Accounts", label: "Accounts", icon: UserRound, desc: "Gaming and streaming accounts" },
+  { id: "Digital credits", label: "Digital credits", icon: Coins, desc: "In-game coins, wallet top-ups" },
+  { id: "Digital services", label: "Digital services", icon: Rocket, desc: "Activation, boosting, setup" },
 ];
 
 const SELLER_RULES = [
@@ -55,8 +48,89 @@ const SELLER_RULES = [
   "Cooperate with dispute reviews and support requests within the required response window.",
 ];
 
+const STEPS = [
+  {
+    num: 1,
+    title: "Store profile",
+    desc: "You and your store",
+    heading: "Tell us about you and your store",
+    intro: "Use your legal details exactly as they appear on your ID. Buyers only see your store name.",
+  },
+  {
+    num: 2,
+    title: "Identity",
+    desc: "ID and delivery",
+    heading: "Identity and delivery",
+    intro: "These details are checked against your ID during the Didit verification in the last step.",
+  },
+  {
+    num: 3,
+    title: "Payout and review",
+    desc: "Get paid, then verify",
+    heading: "Payout, review and verify",
+    intro: "Tell us where to send your earnings, check your details, then start the identity check.",
+  },
+];
+
+const PAYOUT_LABELS: Record<string, string> = {
+  bank_transfer: "Bank wire / ACH",
+  paypal: "PayPal",
+  stripe: "Stripe Connect",
+};
+
+const DOCUMENT_LABELS: Record<string, string> = {
+  national_id: "National ID card",
+  driving_license: "Driver's license",
+  passport: "Passport",
+};
+
+const inputClass =
+  "h-11 bg-white/[0.03] border-white/10 text-sm placeholder:text-muted-foreground/70 focus-visible:border-neon-purple focus-visible:ring-neon-purple/30";
+const errorInputClass = "border-red-500/60 focus-visible:border-red-400 focus-visible:ring-red-400/30";
+
+type FieldProps = {
+  id: string;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+};
+
+function Field({ id, label, required, hint, error, className, children }: FieldProps) {
+  return (
+    <div className={cn("space-y-2", className)}>
+      <label htmlFor={id} className="block text-sm font-medium text-foreground">
+        {label}
+        {required ? (
+          <span className="text-red-400" aria-hidden="true"> *</span>
+        ) : (
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
+        )}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="flex items-center gap-1.5 text-xs text-red-400">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h3 className="text-base font-semibold text-foreground">{children}</h3>;
+}
+
 export function BecomeSellerWizard() {
   const [currentStep, setCurrentStep] = useState(1);
+  const [furthestStep, setFurthestStep] = useState(1);
+  const [showErrors, setShowErrors] = useState<Record<number, boolean>>({});
+  const cardRef = useRef<HTMLDivElement>(null);
 
   // Form State
   const [legalName, setLegalName] = useState("");
@@ -84,8 +158,8 @@ export function BecomeSellerWizard() {
   const [acceptedRules, setAcceptedRules] = useState<string[]>([]);
   const [kycConsent, setKycConsent] = useState(false);
 
-
   const handleReset = () => {
+    if (!window.confirm("Clear every field and start the application again?")) return;
     setLegalName("");
     setEmail("");
     setPhone("");
@@ -104,8 +178,10 @@ export function BecomeSellerWizard() {
     setAccountHolderName("");
     setAcceptedRules([]);
     setKycConsent(false);
+    setShowErrors({});
+    setFurthestStep(1);
     setCurrentStep(1);
-    toast.info("Application form reset.");
+    toast.info("Application form cleared.");
   };
 
   const toggleCategory = (cat: string) => {
@@ -120,743 +196,590 @@ export function BecomeSellerWizard() {
     );
   };
 
+  const allRulesAccepted = acceptedRules.length === SELLER_RULES.length;
+
   const handleSelectAllRules = () => {
-    if (acceptedRules.length === SELLER_RULES.length) {
-      setAcceptedRules([]);
-    } else {
-      setAcceptedRules([...SELLER_RULES]);
-      toast.success("All 6 seller policies accepted!");
-    }
+    setAcceptedRules(allRulesAccepted ? [] : [...SELLER_RULES]);
   };
 
-  // Completion calculations
-  const step1Valid =
-    legalName.trim().length > 0 &&
-    email.trim().includes("@") &&
-    country.trim().length > 0 &&
-    storeName.trim().length > 0 &&
-    selectedCategories.length > 0;
+  // Field validation: one list drives inline errors, step completion and the final checklist.
+  const fieldChecks = [
+    { id: "legal_name", step: 1, label: "Legal full name", error: legalName.trim() ? "" : "Enter your legal full name." },
+    { id: "email", step: 1, label: "Contact email", error: email.trim().includes("@") ? "" : "Enter a valid email address." },
+    { id: "country", step: 1, label: "Country", error: country.trim() ? "" : "Enter your country." },
+    { id: "store_name", step: 1, label: "Store name", error: storeName.trim() ? "" : "Choose a public store name." },
+    { id: "category-0", step: 1, label: "Product categories", error: selectedCategories.length > 0 ? "" : "Pick at least one category." },
+    { id: "date_of_birth", step: 2, label: "Date of birth", error: dateOfBirth.trim() ? "" : "Enter your date of birth." },
+    { id: "delivery_plan", step: 2, label: "Delivery plan", error: deliveryPlan.trim() ? "" : "Describe how you will deliver orders." },
+    { id: "payout_country", step: 3, label: "Payout country", error: payoutCountry.trim() ? "" : "Enter the country of your payout account." },
+    { id: "account_holder_name", step: 3, label: "Account holder name", error: accountHolderName.trim() ? "" : "Enter the account holder's legal name." },
+  ];
 
-  const step2Valid =
-    dateOfBirth.trim().length > 0 &&
-    deliveryPlan.trim().length > 0;
+  const errorFor = (id: string) => {
+    const check = fieldChecks.find((c) => c.id === id);
+    return check && showErrors[check.step] ? check.error : "";
+  };
 
-  const step3Valid =
-    payoutCountry.trim().length > 0 &&
-    accountHolderName.trim().length > 0 &&
-    acceptedRules.length === SELLER_RULES.length &&
-    kycConsent;
+  const stepValid = (step: number) =>
+    fieldChecks.filter((c) => c.step === step).every((c) => !c.error) &&
+    (step !== 3 || (allRulesAccepted && kycConsent));
 
-  const totalRequiredFields = 9;
-  const completedFieldsCount = [
-    legalName.trim().length > 0,
-    email.trim().includes("@"),
-    country.trim().length > 0,
-    storeName.trim().length > 0,
-    selectedCategories.length > 0,
-    dateOfBirth.trim().length > 0,
-    deliveryPlan.trim().length > 0,
-    payoutCountry.trim().length > 0,
-    accountHolderName.trim().length > 0,
-  ].filter(Boolean).length;
+  const missingItems = [
+    ...fieldChecks.filter((c) => c.error),
+    ...(!allRulesAccepted ? [{ id: "rules", step: 3, label: "Accept the seller rules", error: "x" }] : []),
+    ...(!kycConsent ? [{ id: "kyc_consent", step: 3, label: "Agree to the identity check", error: "x" }] : []),
+  ];
 
-  const progressPercent = Math.round((completedFieldsCount / totalRequiredFields) * 100);
+  const scrollToCard = () => {
+    cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
-  // Navigation handlers with validations
+  const goToStep = (step: number) => {
+    if (!accountHolderName && legalName) setAccountHolderName(legalName);
+    if (!payoutCountry && country) setPayoutCountry(country);
+    setCurrentStep(step);
+    setFurthestStep((prev) => Math.max(prev, step));
+    scrollToCard();
+  };
+
   const goToNextStep = () => {
-    if (currentStep === 1) {
-      if (!legalName.trim()) {
-        toast.error("Please enter your legal full name.");
-        return;
-      }
-      if (!email.trim() || !email.includes("@")) {
-        toast.error("Please enter a valid seller email.");
-        return;
-      }
-      if (!country.trim()) {
-        toast.error("Please specify your country or jurisdiction.");
-        return;
-      }
-      if (!storeName.trim()) {
-        toast.error("Please enter your public store name.");
-        return;
-      }
-      if (selectedCategories.length === 0) {
-        toast.error("Please select at least one product category.");
-        return;
-      }
-      setCurrentStep(2);
-      window.scrollTo({ top: 320, behavior: "smooth" });
-    } else if (currentStep === 2) {
-      if (!dateOfBirth) {
-        toast.error("Please enter your date of birth.");
-        return;
-      }
-      if (!deliveryPlan.trim()) {
-        toast.error("Please provide your delivery fulfillment plan.");
-        return;
-      }
-      if (!accountHolderName) setAccountHolderName(legalName);
-      if (!payoutCountry) setPayoutCountry(country);
-      setCurrentStep(3);
-      window.scrollTo({ top: 320, behavior: "smooth" });
+    const firstInvalid = fieldChecks.find((c) => c.step === currentStep && c.error);
+    if (firstInvalid) {
+      setShowErrors((prev) => ({ ...prev, [currentStep]: true }));
+      document.getElementById(firstInvalid.id)?.focus();
+      return;
     }
+    goToStep(currentStep + 1);
   };
+
+  const jumpToMissing = (step: number, id: string) => {
+    setShowErrors((prev) => ({ ...prev, [step]: true }));
+    setCurrentStep(step);
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
+
+  const currentErrorCount = showErrors[currentStep]
+    ? fieldChecks.filter((c) => c.step === currentStep && c.error).length
+    : 0;
+
+  const step = STEPS[currentStep - 1];
 
   return (
-    <div className="glass-card overflow-hidden border border-cyber-border shadow-2xl rounded-2xl">
-      {/* Top Application Toolbar */}
-      <div className="p-6 border-b border-cyber-border bg-cyber-dark/80 backdrop-blur-md">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-neon-green animate-pulse" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-neon-green">
-                Merchant Verification Portal
-              </span>
-              <span className="text-muted-foreground/40">•</span>
-              <span className="text-xs text-muted-foreground">
-                Step {currentStep} of 3
-              </span>
-            </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold mt-1 text-foreground">
-              {currentStep === 1 && "1. Account & Store Identity"}
-              {currentStep === 2 && "2. Verification Documents & Fulfilment"}
-              {currentStep === 3 && "3. Payout Destination & Review"}
-            </h2>
-          </div>
-
-          {/* Quick Action Buttons: Auto-fill Demo Data & Reset */}
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              onClick={handleReset}
-              variant="ghost"
-              size="sm"
-              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2.5"
-              title="Clear all fields"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Stepper Navigation Tabs */}
-        <div className="grid grid-cols-3 gap-2 mt-6">
-          {[
-            {
-              num: 1,
-              title: "Store Profile",
-              desc: "Name & categories",
-              isComplete: step1Valid,
-              icon: Store,
-            },
-            {
-              num: 2,
-              title: "Documents",
-              desc: "ID & delivery",
-              isComplete: step2Valid,
-              icon: ShieldCheck,
-            },
-            {
-              num: 3,
-              title: "Payout & Review",
-              desc: "Bank & KYC start",
-              isComplete: step3Valid,
-              icon: WalletCards,
-            },
-          ].map((step) => {
-            const isActive = step.num === currentStep;
-            const Icon = step.icon;
+    <div
+      ref={cardRef}
+      className="scroll-mt-28 overflow-hidden rounded-2xl border border-white/[0.08] bg-cyber-card"
+    >
+      {/* Progress stepper */}
+      <div className="border-b border-white/[0.06] px-5 py-5 sm:px-8">
+        <ol className="flex items-center gap-2 sm:gap-3">
+          {STEPS.map((s, idx) => {
+            const isActive = s.num === currentStep;
+            const isDone = s.num !== currentStep && stepValid(s.num) && s.num < furthestStep + 1;
+            const reachable = s.num <= furthestStep;
             return (
-              <button
-                key={step.num}
-                type="button"
-                onClick={() => {
-                  if (!accountHolderName && legalName) setAccountHolderName(legalName);
-                  if (!payoutCountry && country) setPayoutCountry(country);
-                  setCurrentStep(step.num);
-                }}
-                className={`relative flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                  isActive
-                    ? "bg-neon-purple/15 border-neon-purple shadow-md shadow-neon-purple/10"
-                    : step.isComplete
-                    ? "bg-neon-green/10 border-neon-green/30 hover:border-neon-green/60"
-                    : "bg-white/[0.02] border-cyber-border hover:border-white/20"
-                }`}
-              >
-                <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
-                    isActive
-                      ? "bg-neon-purple text-white shadow"
-                      : step.isComplete
-                      ? "bg-neon-green text-black"
-                      : "bg-cyber-surface border border-cyber-border text-muted-foreground"
-                  }`}
+              <li key={s.num} className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => reachable && goToStep(s.num)}
+                  disabled={!reachable}
+                  aria-current={isActive ? "step" : undefined}
+                  className={cn(
+                    "group flex min-w-0 items-center gap-3 rounded-lg p-1 -m-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-purple/50",
+                    reachable ? "cursor-pointer" : "cursor-not-allowed"
+                  )}
                 >
-                  {step.isComplete ? <Check className="w-4 h-4 stroke-[3]" /> : step.num}
-                </div>
-                <div className="hidden sm:block min-w-0">
-                  <div className="text-xs font-bold truncate text-foreground flex items-center gap-1.5">
-                    {step.title}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground truncate">
-                    {step.desc}
-                  </div>
-                </div>
-              </button>
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
+                      isActive
+                        ? "bg-neon-purple text-white"
+                        : isDone
+                        ? "bg-neon-green/15 text-neon-green"
+                        : "bg-white/[0.06] text-muted-foreground"
+                    )}
+                  >
+                    {isDone ? <Check className="h-4 w-4 stroke-[3]" /> : s.num}
+                  </span>
+                  <span className="hidden min-w-0 sm:block">
+                    <span
+                      className={cn(
+                        "block truncate text-sm font-medium",
+                        isActive ? "text-foreground" : "text-muted-foreground group-enabled:group-hover:text-foreground"
+                      )}
+                    >
+                      {s.title}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">{s.desc}</span>
+                  </span>
+                </button>
+                {idx < STEPS.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "h-px flex-1 min-w-4",
+                      s.num < furthestStep ? "bg-neon-purple/50" : "bg-white/10"
+                    )}
+                  />
+                )}
+              </li>
             );
           })}
-        </div>
-
-        {/* Live Field Completion Progress Bar */}
-        <div className="mt-4 pt-3 border-t border-cyber-border/40 flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <span>Form Completion:</span>
-            <span className="font-semibold text-foreground">{progressPercent}%</span>
-            <span className="text-[11px]">({completedFieldsCount}/{totalRequiredFields} core fields)</span>
-          </div>
-          {progressPercent === 100 && (
-            <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-[10px] py-0 px-2">
-              Ready to submit
-            </Badge>
-          )}
-        </div>
-        <Progress value={progressPercent} className="h-1 mt-2 bg-cyber-surface" />
+        </ol>
+        <p className="mt-3 text-xs text-muted-foreground sm:hidden">
+          Step {currentStep} of 3 · {step.title}
+        </p>
       </div>
 
-      {/* Main Form container holding standard inputs with exact names for DiditKycButton */}
-      {/* CRITICAL: We keep ALL steps in the DOM (toggling display classes) so new FormData captures all fields at submission! */}
-      <form id="seller-application-form" className="p-6 sm:p-8">
-        {/* STEP 1: Personal & Store Profile */}
-        <div className={currentStep === 1 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
-          <div className="p-4 rounded-xl border border-neon-purple/20 bg-neon-purple/5 flex items-start gap-3">
-            <UserRound className="w-5 h-5 text-neon-purple shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <p className="font-bold text-foreground">Personal Identity & Public Store Identity</p>
-              <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                Provide your legal identity as documented on government identification. Your public store name will be displayed to buyers on listings.
-              </p>
-            </div>
+      {/* All steps stay in the DOM (hidden when inactive) so FormData captures every field at submission. */}
+      <form
+        id="seller-application-form"
+        noValidate
+        onSubmit={(e) => e.preventDefault()}
+        className="px-5 py-7 sm:px-8 sm:py-8"
+      >
+        <div className="mb-8 flex flex-col-reverse items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-foreground sm:text-2xl">{step.heading}</h2>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              {step.intro}
+            </p>
           </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Legal Full Name <span className="text-red-400">*</span></span>
-                {legalName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="legal_name"
-                value={legalName}
-                onChange={(e) => setLegalName(e.target.value)}
-                placeholder="e.g. Alexander John Doe"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Must match the name shown on your government identity card.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Seller Contact Email <span className="text-red-400">*</span></span>
-                {email.includes("@") && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="seller@yourdomain.com"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Order alerts, key delivery notices, and payout confirmations arrive here.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
-                Mobile Phone Number
-              </label>
-              <Input
-                name="phone"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1 (555) 234-5678"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Used for urgent order notifications and KYC SMS verification.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Country / Jurisdiction <span className="text-red-400">*</span></span>
-                {country.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="country"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="e.g. United States, Germany, United Kingdom"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-            </div>
-          </div>
-
-          <div className="border-t border-cyber-border/40 pt-5 grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Public Store / Vendor Name <span className="text-red-400">*</span></span>
-                {storeName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Set
-                  </span>
-                )}
-              </label>
-              <Input
-                name="store_name"
-                value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-                placeholder="e.g. Apex Digital Vault"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                This public brand name appears on your listings and seller profile.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
-                Seller Account Classification
-              </label>
-              <Select value={sellerType} onValueChange={setSellerType}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="individual">Individual Private Merchant</SelectItem>
-                  <SelectItem value="registered_business">
-                    Registered Corporate Entity / LLC
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <input type="hidden" name="seller_type" value={sellerType} />
-            </div>
-          </div>
-
-          {/* Product Category Selection */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-foreground">
-                What products do you intend to list? <span className="text-red-400">*</span>
-              </label>
-              <span className="text-xs text-muted-foreground">
-                {selectedCategories.length} selected
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {CATEGORIES.map((cat) => {
-                const isChecked = selectedCategories.includes(cat.id);
-                return (
-                  <label
-                    key={cat.id}
-                    className={`relative flex flex-col p-3 rounded-xl border text-xs cursor-pointer transition-all select-none ${
-                      isChecked
-                        ? "bg-neon-purple/15 text-foreground border-neon-purple shadow-sm"
-                        : "bg-white/[0.02] text-muted-foreground border-cyber-border hover:border-white/20"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      name="product_categories"
-                      value={cat.id}
-                      checked={isChecked}
-                      onChange={() => toggleCategory(cat.id)}
-                      className="hidden"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="text-base">{cat.icon}</span>
-                      <div
-                        className={`w-4 h-4 rounded-full flex items-center justify-center border text-[9px] ${
-                          isChecked
-                            ? "bg-neon-purple border-neon-purple text-white"
-                            : "border-cyber-border bg-cyber-surface"
-                        }`}
-                      >
-                        {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </div>
-                    <span className="font-bold text-foreground mt-2">{cat.label}</span>
-                    <span className="text-[10px] text-muted-foreground line-clamp-1 mt-0.5">
-                      {cat.desc}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-4">
-            <Button
-              type="button"
-              onClick={goToNextStep}
-              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold px-6 shadow-lg shadow-neon-purple/20"
-            >
-              Continue to Step 2
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Start over
+          </button>
         </div>
 
-        {/* STEP 2: Verification Documents & Fulfilment */}
-        <div className={currentStep === 2 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
-          <div className="p-4 rounded-xl border border-neon-blue/20 bg-neon-blue/5 flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-neon-blue shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <p className="font-bold text-foreground">KYC Identity Documents & Sourcing Strategy</p>
-              <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                Prepare your identity document for automated verification via Didit biometric scan. Specify your digital fulfillment process.
-              </p>
-            </div>
-          </div>
+        {/* STEP 1: Personal & Store Profile */}
+        <div className={currentStep === 1 ? "space-y-10 animate-in fade-in duration-300" : "hidden"}>
+          <section className="space-y-5">
+            <SectionTitle>About you</SectionTitle>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                id="legal_name"
+                label="Legal full name"
+                required
+                hint="As shown on your government ID."
+                error={errorFor("legal_name")}
+              >
+                <Input
+                  id="legal_name"
+                  name="legal_name"
+                  autoComplete="name"
+                  value={legalName}
+                  onChange={(e) => setLegalName(e.target.value)}
+                  placeholder="Alexander John Doe"
+                  aria-invalid={!!errorFor("legal_name")}
+                  className={cn(inputClass, errorFor("legal_name") && errorInputClass)}
+                />
+              </Field>
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Date of Birth <span className="text-red-400">*</span></span>
-                {dateOfBirth.length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="date_of_birth"
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Merchants must be 18+ years of age to contractually trade on EZKEY.
-              </p>
+              <Field
+                id="email"
+                label="Contact email"
+                required
+                hint="Order alerts and payout confirmations go here."
+                error={errorFor("email")}
+              >
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="seller@yourdomain.com"
+                  aria-invalid={!!errorFor("email")}
+                  className={cn(inputClass, errorFor("email") && errorInputClass)}
+                />
+              </Field>
+
+              <Field id="phone" label="Mobile number" hint="For urgent order notifications.">
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+94 77 123 4567"
+                  className={inputClass}
+                />
+              </Field>
+
+              <Field id="country" label="Country of residence" required error={errorFor("country")}>
+                <Input
+                  id="country"
+                  name="country"
+                  autoComplete="country-name"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="Sri Lanka"
+                  aria-invalid={!!errorFor("country")}
+                  className={cn(inputClass, errorFor("country") && errorInputClass)}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section className="space-y-5">
+            <SectionTitle>Your store</SectionTitle>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                id="store_name"
+                label="Store name"
+                required
+                hint="Shown to buyers on your listings and profile."
+                error={errorFor("store_name")}
+              >
+                <Input
+                  id="store_name"
+                  name="store_name"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  placeholder="Apex Digital Vault"
+                  aria-invalid={!!errorFor("store_name")}
+                  className={cn(inputClass, errorFor("store_name") && errorInputClass)}
+                />
+              </Field>
+
+              <Field id="seller_type" label="Selling as" required hint="Individuals are fully supported.">
+                <Select value={sellerType} onValueChange={setSellerType}>
+                  <SelectTrigger id="seller_type" className={cn(inputClass, "w-full")}>
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="individual">Individual</SelectItem>
+                    <SelectItem value="registered_business">Registered business</SelectItem>
+                  </SelectContent>
+                </Select>
+                <input type="hidden" name="seller_type" value={sellerType} />
+              </Field>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
-                Primary Identity Document Type <span className="text-red-400">*</span>
-              </label>
-              <Select value={documentType} onValueChange={setDocumentType}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
-                  <SelectValue placeholder="Select ID document" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="national_id">
-                    National Identity Card (NIC / ID Card)
-                  </SelectItem>
-                  <SelectItem value="driving_license">
-                    Driver&apos;s License
-                  </SelectItem>
-                  <SelectItem value="passport">Passport</SelectItem>
-                </SelectContent>
-              </Select>
-              <input type="hidden" name="document_type" value={documentType} />
-            </div>
+            <fieldset className="space-y-3 pt-1">
+              <legend className="flex w-full items-baseline justify-between text-sm font-medium text-foreground">
+                <span>
+                  What will you sell?<span className="text-red-400" aria-hidden="true"> *</span>
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {selectedCategories.length} selected
+                </span>
+              </legend>
 
-            <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground">
-                Residential / Operating Business Address
-              </label>
-              <Input
-                name="residential_address"
-                value={residentialAddress}
-                onChange={(e) => setResidentialAddress(e.target.value)}
-                placeholder="Street address, City, Postal Code, Country"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Fulfillment & Delivery Plan <span className="text-red-400">*</span></span>
-                {deliveryPlan.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Outlined
-                  </span>
-                )}
-              </label>
-              <Textarea
-                name="delivery_plan"
-                rows={3}
-                value={deliveryPlan}
-                onChange={(e) => setDeliveryPlan(e.target.value)}
-                placeholder="Describe how keys or digital assets will be sourced, stocked, and delivered to buyers."
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Mention if you will use EZKEY&apos;s automated key inventory vault or manual order delivery.
-              </p>
-            </div>
-          </div>
-
-          {/* Optional Business Details */}
-          {sellerType === "registered_business" && (
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-cyber-border space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-neon-blue">
-                <Building2 className="w-4 h-4" />
-                Corporate Entity Details
+              <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3">
+                {CATEGORIES.map((cat, idx) => {
+                  const isChecked = selectedCategories.includes(cat.id);
+                  const Icon = cat.icon;
+                  return (
+                    <label
+                      key={cat.id}
+                      className={cn(
+                        "relative flex cursor-pointer select-none items-start gap-3 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neon-purple/50",
+                        isChecked
+                          ? "border-neon-purple/70 bg-neon-purple/[0.08]"
+                          : "border-white/10 bg-white/[0.02] hover:border-white/20"
+                      )}
+                    >
+                      <input
+                        id={`category-${idx}`}
+                        type="checkbox"
+                        name="product_categories"
+                        value={cat.id}
+                        checked={isChecked}
+                        onChange={() => toggleCategory(cat.id)}
+                        className="sr-only"
+                      />
+                      <Icon
+                        className={cn(
+                          "mt-0.5 h-4 w-4 shrink-0",
+                          isChecked ? "text-neon-purple" : "text-muted-foreground"
+                        )}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-foreground">{cat.label}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{cat.desc}</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                          isChecked ? "border-neon-purple bg-neon-purple text-white" : "border-white/20"
+                        )}
+                      >
+                        {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">Registered Company Name</label>
+              {errorFor("category-0") && (
+                <p className="flex items-center gap-1.5 text-xs text-red-400">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  {errorFor("category-0")}
+                </p>
+              )}
+            </fieldset>
+          </section>
+        </div>
+
+        {/* STEP 2: Identity & Fulfilment */}
+        <div className={currentStep === 2 ? "space-y-10 animate-in fade-in duration-300" : "hidden"}>
+          <section className="space-y-5">
+            <SectionTitle>Identity</SectionTitle>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                id="date_of_birth"
+                label="Date of birth"
+                required
+                hint="You must be 18 or older to sell on EZKEY."
+                error={errorFor("date_of_birth")}
+              >
+                <Input
+                  id="date_of_birth"
+                  name="date_of_birth"
+                  type="date"
+                  autoComplete="bday"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  aria-invalid={!!errorFor("date_of_birth")}
+                  className={cn(inputClass, "[color-scheme:dark]", errorFor("date_of_birth") && errorInputClass)}
+                />
+              </Field>
+
+              <Field id="document_type" label="ID document you will scan" required hint="Have it with you for the last step.">
+                <Select value={documentType} onValueChange={setDocumentType}>
+                  <SelectTrigger id="document_type" className={cn(inputClass, "w-full")}>
+                    <SelectValue placeholder="Select ID document" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="national_id">National ID card (NIC)</SelectItem>
+                    <SelectItem value="driving_license">Driver&apos;s license</SelectItem>
+                    <SelectItem value="passport">Passport</SelectItem>
+                  </SelectContent>
+                </Select>
+                <input type="hidden" name="document_type" value={documentType} />
+              </Field>
+
+              <Field id="residential_address" label="Home or business address" className="sm:col-span-2">
+                <Input
+                  id="residential_address"
+                  name="residential_address"
+                  autoComplete="street-address"
+                  value={residentialAddress}
+                  onChange={(e) => setResidentialAddress(e.target.value)}
+                  placeholder="Street, city, postal code, country"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </section>
+
+          {sellerType === "registered_business" && (
+            <section className="space-y-5">
+              <SectionTitle>
+                <span className="inline-flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                  Business details
+                </span>
+              </SectionTitle>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field id="business_name" label="Registered company name">
                   <Input
+                    id="business_name"
                     name="business_name"
+                    autoComplete="organization"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="e.g. Apex Digital LLC"
-                    className="bg-cyber-surface/60 border-cyber-border"
+                    placeholder="Apex Digital LLC"
+                    className={inputClass}
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground">
-                    Registration or Tax Identification
-                  </label>
+                </Field>
+                <Field id="registration_number" label="Registration or tax number">
                   <Input
+                    id="registration_number"
                     name="registration_number"
                     value={registrationNumber}
                     onChange={(e) => setRegistrationNumber(e.target.value)}
-                    placeholder="e.g. EIN / VAT / Company Registration Number"
-                    className="bg-cyber-surface/60 border-cyber-border"
+                    placeholder="EIN, VAT or company number"
+                    className={inputClass}
                   />
-                </div>
+                </Field>
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="p-4 rounded-xl bg-neon-blue/5 border border-neon-blue/20 flex items-start gap-3 text-xs">
-            <Camera className="w-5 h-5 text-neon-blue shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-foreground">
-                Biometric Webcam or Smartphone Match
-              </p>
-              <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                In Step 3, you will launch the Didit verification session. Ensure you have your physical identity document on hand with adequate lighting.
-              </p>
-            </div>
-          </div>
+          <section className="space-y-5">
+            <SectionTitle>Delivery</SectionTitle>
+            <Field
+              id="delivery_plan"
+              label="How will you source and deliver orders?"
+              required
+              hint="For example: automatic delivery from EZKEY's key vault, or manual delivery within a set time."
+              error={errorFor("delivery_plan")}
+            >
+              <Textarea
+                id="delivery_plan"
+                name="delivery_plan"
+                rows={4}
+                value={deliveryPlan}
+                onChange={(e) => setDeliveryPlan(e.target.value)}
+                placeholder="Describe where your keys come from, how you stock them and how buyers receive them."
+                aria-invalid={!!errorFor("delivery_plan")}
+                className={cn(
+                  "bg-white/[0.03] border-white/10 text-sm placeholder:text-muted-foreground/70 focus-visible:border-neon-purple focus-visible:ring-neon-purple/30",
+                  errorFor("delivery_plan") && errorInputClass
+                )}
+              />
+            </Field>
+          </section>
 
-          <div className="flex justify-between items-center pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setCurrentStep(1)}
-              className="border-cyber-border"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Previous Step
-            </Button>
-            <Button
-              type="button"
-              onClick={goToNextStep}
-              className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold px-6 shadow-lg shadow-neon-purple/20"
-            >
-              Continue to Step 3
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
+          <div className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4 text-sm">
+            <Camera className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <p className="leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">Next up: a quick camera check.</span>{" "}
+              In the last step Didit will ask you to photograph your ID and take a short selfie video.
+              Good lighting helps.
+            </p>
           </div>
         </div>
 
-        {/* STEP 3: Payout Setup, Review & Agreement */}
-        <div className={currentStep === 3 ? "space-y-6 animate-in fade-in duration-300" : "hidden"}>
-          <div className="p-4 rounded-xl border border-neon-green/20 bg-neon-green/5 flex items-start gap-3">
-            <WalletCards className="w-5 h-5 text-neon-green shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <p className="font-bold text-foreground">Payout Destination, Application Review & Submission</p>
-              <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                Connect your preferred payout rail. Escrow proceeds will be transferred to this account. Review your application summary before launching KYC.
-              </p>
-            </div>
-          </div>
+        {/* STEP 3: Payout, Review & Agreement */}
+        <div className={currentStep === 3 ? "space-y-10 animate-in fade-in duration-300" : "hidden"}>
+          <section className="space-y-5">
+            <SectionTitle>Where should we send your earnings?</SectionTitle>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="payout_method" label="Payout method" required>
+                <Select value={payoutMethod} onValueChange={setPayoutMethod}>
+                  <SelectTrigger id="payout_method" className={cn(inputClass, "w-full")}>
+                    <SelectValue placeholder="Select payout method" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bank_transfer">Bank wire / ACH</SelectItem>
+                    <SelectItem value="paypal">PayPal</SelectItem>
+                    <SelectItem value="stripe">Stripe Connect</SelectItem>
+                  </SelectContent>
+                </Select>
+                <input type="hidden" name="payout_method" value={payoutMethod} />
+              </Field>
 
-          {/* Payout Details */}
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground">
-                Preferred Payout Rail <span className="text-red-400">*</span>
-              </label>
-              <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-                <SelectTrigger className="bg-cyber-surface/60 border-cyber-border">
-                  <SelectValue placeholder="Select payout method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank_transfer">Direct Bank Wire / ACH</SelectItem>
-                  <SelectItem value="paypal">PayPal Merchant Account</SelectItem>
-                  <SelectItem value="stripe">Stripe Connect Transfer</SelectItem>
-                </SelectContent>
-              </Select>
-              <input type="hidden" name="payout_method" value={payoutMethod} />
-            </div>
+              <Field id="payout_country" label="Payout account country" required error={errorFor("payout_country")}>
+                <Input
+                  id="payout_country"
+                  name="payout_country"
+                  value={payoutCountry}
+                  onChange={(e) => setPayoutCountry(e.target.value)}
+                  placeholder="Sri Lanka"
+                  aria-invalid={!!errorFor("payout_country")}
+                  className={cn(inputClass, errorFor("payout_country") && errorInputClass)}
+                />
+              </Field>
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Payout Jurisdiction / Country <span className="text-red-400">*</span></span>
-                {payoutCountry.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="payout_country"
-                value={payoutCountry}
-                onChange={(e) => setPayoutCountry(e.target.value)}
-                placeholder="e.g. United States"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                <span>Account Holder Legal Name <span className="text-red-400">*</span></span>
-                {accountHolderName.trim().length > 0 && (
-                  <span className="text-[10px] text-neon-green flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid
-                  </span>
-                )}
-              </label>
-              <Input
-                name="account_holder_name"
-                value={accountHolderName}
-                onChange={(e) => setAccountHolderName(e.target.value)}
-                placeholder="Must match your legal identity or verified business"
-                className="bg-cyber-surface/60 border-cyber-border focus:border-neon-purple"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Payout destination names that mismatch verified KYC details will be flagged by compliance.
-              </p>
-            </div>
-          </div>
-
-          {/* APPLICATION SUMMARY & REVIEW CARD */}
-          <div className="p-5 rounded-xl border border-cyber-border bg-white/[0.02] space-y-4">
-            <div className="flex items-center justify-between border-b border-cyber-border/60 pb-3">
-              <div className="flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-neon-purple" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Application Summary Preview
-                </h4>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCurrentStep(1)}
-                className="text-xs text-neon-purple hover:underline"
+              <Field
+                id="account_holder_name"
+                label="Account holder name"
+                required
+                hint="Must match your verified name or business, or the payout will be held for review."
+                error={errorFor("account_holder_name")}
+                className="sm:col-span-2"
               >
-                Edit Details
-              </button>
+                <Input
+                  id="account_holder_name"
+                  name="account_holder_name"
+                  value={accountHolderName}
+                  onChange={(e) => setAccountHolderName(e.target.value)}
+                  placeholder="Name on the payout account"
+                  aria-invalid={!!errorFor("account_holder_name")}
+                  className={cn(inputClass, errorFor("account_holder_name") && errorInputClass)}
+                />
+              </Field>
             </div>
+          </section>
 
-            <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
-                  Public Store Name
-                </span>
-                <span className="font-semibold text-foreground">
-                  {storeName || <em className="text-muted-foreground/60">Not set yet</em>}
-                </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5">
-                  Type: {sellerType === "registered_business" ? "Corporate Entity" : "Individual Merchant"}
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
-                  Applicant Legal Identity
-                </span>
-                <span className="font-semibold text-foreground">
-                  {legalName || <em className="text-muted-foreground/60">Not set yet</em>}
-                </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5">
-                  {email || "No email"} • {country || "No country"}
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
-                  Listing Categories
-                </span>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {selectedCategories.length > 0 ? (
-                    selectedCategories.map((c) => (
-                      <Badge key={c} variant="outline" className="text-[10px] py-0 px-1.5 border-neon-purple/40">
-                        {c}
-                      </Badge>
-                    ))
-                  ) : (
-                    <em className="text-muted-foreground/60">None selected</em>
+          {/* Review */}
+          <section className="space-y-4">
+            <SectionTitle>Check your details</SectionTitle>
+            <dl className="grid gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.06] sm:grid-cols-2">
+              {[
+                {
+                  term: "Applicant",
+                  value: legalName,
+                  sub: [email, country].filter(Boolean).join(" · "),
+                  step: 1,
+                },
+                {
+                  term: "Store",
+                  value: storeName,
+                  sub: `${sellerType === "registered_business" ? "Registered business" : "Individual"} · ${
+                    selectedCategories.join(", ") || "No categories"
+                  }`,
+                  step: 1,
+                },
+                {
+                  term: "Identity",
+                  value: dateOfBirth ? `Born ${dateOfBirth}` : "",
+                  sub: DOCUMENT_LABELS[documentType],
+                  step: 2,
+                },
+                {
+                  term: "Payout",
+                  value: accountHolderName,
+                  sub: `${PAYOUT_LABELS[payoutMethod]}${payoutCountry ? ` · ${payoutCountry}` : ""}`,
+                  step: 3,
+                },
+              ].map((row) => (
+                <div
+                  key={row.term}
+                  className="flex items-start justify-between gap-3 bg-cyber-card p-4"
+                >
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{row.term}</dt>
+                    <dd className="mt-1 truncate text-sm font-medium text-foreground">
+                      {row.value || <span className="font-normal text-muted-foreground">Not filled in</span>}
+                    </dd>
+                    {row.sub && <dd className="mt-0.5 truncate text-xs text-muted-foreground">{row.sub}</dd>}
+                  </div>
+                  {row.step !== 3 && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(row.step)}
+                      className="shrink-0 text-xs font-medium text-neon-purple hover:underline"
+                    >
+                      Edit
+                    </button>
                   )}
                 </div>
-              </div>
+              ))}
+            </dl>
+          </section>
 
-              <div className="p-2.5 rounded-lg bg-cyber-surface/40 border border-cyber-border/40">
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wide block">
-                  Payout Rail & Holder
-                </span>
-                <span className="font-semibold text-foreground capitalize">
-                  {payoutMethod.replace("_", " ")} ({payoutCountry || "Country"})
-                </span>
-                <span className="text-[11px] text-muted-foreground block mt-0.5 truncate">
-                  Holder: {accountHolderName || legalName || "Not set"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Seller Rules Agreement */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-neon-green" />
-                Platform Seller Rules & Code of Conduct
-              </label>
+          {/* Seller rules */}
+          <fieldset className="space-y-3">
+            <legend className="flex w-full items-baseline justify-between gap-3">
+              <span className="text-base font-semibold text-foreground">Seller rules</span>
               <button
                 type="button"
                 onClick={handleSelectAllRules}
-                className="text-xs text-neon-purple hover:underline font-medium"
+                className="text-xs font-medium text-neon-purple hover:underline"
               >
-                {acceptedRules.length === SELLER_RULES.length
-                  ? "Deselect All"
-                  : "Accept All 6 Policies"}
+                {allRulesAccepted ? "Clear all" : "Accept all"}
               </button>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              {SELLER_RULES.map((rule, idx) => {
+            </legend>
+            <div
+              id="rules"
+              tabIndex={-1}
+              className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] focus:outline-none"
+            >
+              {SELLER_RULES.map((rule) => {
                 const isChecked = acceptedRules.includes(rule);
                 return (
                   <label
-                    key={idx}
-                    className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all select-none ${
-                      isChecked
-                        ? "bg-neon-green/5 border-neon-green/30 text-foreground"
-                        : "bg-white/[0.01] border-cyber-border text-muted-foreground hover:border-white/20"
-                    }`}
+                    key={rule}
+                    className="flex cursor-pointer select-none items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-white/[0.02]"
                   >
                     <input
                       type="checkbox"
@@ -864,62 +787,108 @@ export function BecomeSellerWizard() {
                       value={rule}
                       checked={isChecked}
                       onChange={() => toggleRule(rule)}
-                      className="mt-0.5 rounded border-cyber-border text-neon-purple focus:ring-neon-purple shrink-0"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#8b5cf6]"
                     />
-                    <span className="leading-relaxed text-[11px]">{rule}</span>
+                    <span className={cn("leading-relaxed", isChecked ? "text-foreground" : "text-muted-foreground")}>
+                      {rule}
+                    </span>
                   </label>
                 );
               })}
             </div>
-          </div>
+            <p className="text-xs text-muted-foreground">
+              {acceptedRules.length} of {SELLER_RULES.length} accepted
+            </p>
+          </fieldset>
 
-          {/* KYC Consent Checkbox */}
-          <label className="flex items-start gap-3 p-4 rounded-xl border border-neon-blue/20 bg-neon-blue/5 text-xs text-muted-foreground cursor-pointer select-none">
+          {/* KYC consent */}
+          <label className="flex cursor-pointer select-none items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-sm">
             <input
+              id="kyc_consent"
               type="checkbox"
               name="kyc_consent"
               value="yes"
               checked={kycConsent}
               onChange={(e) => setKycConsent(e.target.checked)}
-              className="mt-0.5 rounded border-cyber-border text-neon-blue focus:ring-neon-blue shrink-0"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#8b5cf6]"
             />
-            <span className="leading-relaxed">
-              I consent to EZKEY transmitting my seller verification application to Didit for biometric face matching, identity document authentication, and fraud checks. I agree to operate in accordance with EZKEY merchant terms.
+            <span className="leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">I agree to the identity check.</span>{" "}
+              EZKEY may send my application to Didit for face matching, ID document checks and fraud
+              screening, and I will follow the EZKEY merchant terms.
             </span>
           </label>
 
-          {/* Final Submission Card with Didit Button */}
-          <div className="p-6 rounded-2xl border border-neon-purple/30 bg-gradient-to-r from-neon-purple/15 via-cyber-surface/60 to-transparent flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge className="bg-neon-green/20 text-neon-green border-neon-green/40 text-[10px]">
-                  All Steps Ready
-                </Badge>
-                <span className="text-xs font-semibold text-foreground">
-                  Launch Verification
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 max-w-md leading-relaxed">
-                Submitting starts your secure, camera-enabled Didit identity verification session. Once approved, your Seller Dashboard and key inventory vaults unlock immediately.
+          {/* What is left before submitting */}
+          {missingItems.length > 0 ? (
+            <div className="rounded-xl bg-white/[0.03] p-4">
+              <p className="text-sm font-medium text-foreground">
+                {missingItems.length === 1 ? "1 thing left" : `${missingItems.length} things left`} before you can verify
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {missingItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToMissing(item.step, item.id)}
+                      className="rounded-md bg-white/[0.05] px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground"
+                    >
+                      {item.label}
+                      {item.step !== currentStep && <span className="text-muted-foreground/70"> · step {item.step}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 rounded-xl bg-neon-green/[0.07] p-4 text-sm">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-neon-green" />
+              <p className="leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground">Everything is filled in.</span>{" "}
+                Starting verification opens Didit&apos;s camera check. It usually takes 2 to 5 minutes, then an
+                EZKEY admin approves your store.
               </p>
             </div>
-
-            <DiditKycButton formId="seller-application-form" />
-          </div>
-
-          <div className="flex justify-between items-center pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setCurrentStep(2)}
-              className="border-cyber-border"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Previous Step
-            </Button>
-          </div>
+          )}
         </div>
       </form>
+
+      {/* Action bar */}
+      <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] bg-white/[0.015] px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-8">
+        <div>
+          {currentStep > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => goToStep(currentStep - 1)}
+              className="h-11 w-full px-4 text-muted-foreground hover:text-foreground sm:w-auto"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          )}
+        </div>
+
+        {currentStep < 3 ? (
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <Button
+              type="button"
+              onClick={goToNextStep}
+              className="h-11 bg-[#7c3aed] px-6 text-sm font-semibold text-white hover:bg-[#6d28d9]"
+            >
+              Continue
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+            {currentErrorCount > 0 && (
+              <p className="text-xs text-red-400" role="status">
+                {currentErrorCount === 1 ? "1 field needs attention" : `${currentErrorCount} fields need attention`} above.
+              </p>
+            )}
+          </div>
+        ) : (
+          <DiditKycButton formId="seller-application-form" />
+        )}
+      </div>
     </div>
   );
 }

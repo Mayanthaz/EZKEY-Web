@@ -154,7 +154,10 @@ public class DiditWebhookService {
   private boolean isFresh(String timestamp) {
     if (timestamp == null) return false;
     try {
-      long ts = Long.parseLong(timestamp.trim());
+      // Like JavaScript parseInt: use the leading integer ("1700000000.5" -> 1700000000).
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(-?\\d+)").matcher(timestamp);
+      if (!m.find()) return false;
+      long ts = Long.parseLong(m.group(1));
       long now = System.currentTimeMillis() / 1000;
       return Math.abs(now - ts) <= 300;
     } catch (NumberFormatException e) {
