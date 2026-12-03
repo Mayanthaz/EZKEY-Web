@@ -18,12 +18,16 @@ import org.springframework.web.bind.annotation.*;
  * <ul>
  *   <li>{@code app/api/kyc/didit/session/route.ts} (POST)
  *   <li>{@code app/api/kyc/didit/status/route.ts} (GET)
+ *   <li>{@code app/api/kyc/didit/approve/route.ts} (POST) - now always refused, see
+ *       {@link #selfApprove()}
  * </ul>
  * All validation messages, status codes and Didit error handling are kept 1:1.
  */
 @RestController
 @RequestMapping("/api/kyc/didit")
 public class KycController {
+
+  private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KycController.class);
 
   private final AppProperties props;
   private final SupabaseClient supabase;
@@ -94,10 +98,11 @@ public class KycController {
     }
 
     try {
-      DiditModels.CreateSessionResponse session = diditService.createSession(new DiditModels.CreateSessionInput(
+      DiditModels.Fetched<DiditModels.CreateSessionResponse> created = diditService.createSession(new DiditModels.CreateSessionInput(
           user.id(), email, normalizePhone(payload.phone()), payload.legalName(), payload.dateOfBirth(),
           payload.country(), payload.documentType(), payload.storeName(), payload.sellerType(),
           payload.payoutCountry(), getOrigin(request)));
+      DiditModels.CreateSessionResponse session = created.data();
 
       Map<String, Object> submittedDetails = new LinkedHashMap<>();
       submittedDetails.put("legal_name", payload.legalName());
@@ -125,7 +130,7 @@ public class KycController {
           new SellerVerificationService.UpdateInput(
               user.id(), session.sessionId(), session.status(), session.sessionNumber(),
               session.workflowId(), session.workflowVersion(), session.vendorData(),
-              verificationUrl(session), session.metadata(), submittedDetails, session,
+              verificationUrl(created.raw()), session.metadata(), submittedDetails, created.raw(),
               null, null, null, null,
               payload.storeName(), email, payoutMethodForDatabase(payload.payoutMethod())));
 
@@ -134,17 +139,37 @@ public class KycController {
       response.put("status", session.status());
       response.put("applicationStatus", result.applicationStatus());
       response.put("url", session.url());
+      response.put("mode", "didit");
+      response.put("diditConfigured", true);
       return ResponseEntity.ok(response);
 
     } catch (IllegalStateException e) {
-      // Missing DIDIT_API_KEY -> 500, same as the TS catch branch.
-      return error(500, "Didit is not configured. Add DIDIT_API_KEY.");
+      if (e.getMessage() != null && e.getMessage().contains("DIDIT_API_KEY")) {
+        return error(500, "Didit is not configured. Add DIDIT_API_KEY.");
+      }
+      log.error("Seller verification could not be saved: {}", e.getMessage());
+      return error(500, "Unable to save your seller application. Please try again.");
+    } catch (DiditService.DiditException e) {
+      // Didit's own error text is logged by DiditService, not shown to the user.
+      return error(502, "Unable to start Didit identity verification right now. Please try again in a moment.");
     } catch (RuntimeException e) {
-      String message = e.getMessage() != null ? e.getMessage() : "Unable to create Didit session.";
-      int status = message.contains("DIDIT_API_KEY") ? 500 : 502;
-      if (status == 500) return error(500, "Didit is not configured. Add DIDIT_API_KEY.");
-      return error(502, message);
+      log.error("Starting seller verification failed", e);
+      return error(500, "Unable to start seller verification. Please try again.");
     }
+  }
+
+  // -----------------------------------------------------------------------
+  // POST /api/kyc/didit/approve — replaces app/api/kyc/didit/approve/route.ts
+  // -----------------------------------------------------------------------
+  /**
+   * The TypeScript route let any signed-in user mark themselves as an approved seller without any
+   * identity check. Two-stage verification removes that: identity is checked by Didit, then an
+   * admin approves in the admin panel. This route now always refuses.
+   */
+  @PostMapping("/approve")
+  public ResponseEntity<Map<String, Object>> selfApprove() {
+    return error(403,
+        "Seller verification must be completed with Didit and is then reviewed by an admin.");
   }
 
   // -----------------------------------------------------------------------
@@ -159,8 +184,16 @@ public class KycController {
       return error(401, "Please log in to view seller verification status.");
     }
 
-    // Load from seller_verifications (admin REST)
-    JsonNode verification = supabase.selectSellerVerificationByUser(user.id(), isBlank(sessionId) ? null : sessionId);
+    if (!SupabaseClient.isUuid(user.id())) {
+      return error(401, "Please log in to view seller verification status.");
+    }
+    // Load from seller_verifications (admin REST). A database failure is a 500, not "not found".
+    JsonNode verification;
+    try {
+      verification = supabase.selectSellerVerificationByUser(user.id(), isBlank(sessionId) ? null : sessionId);
+    } catch (RuntimeException e) {
+      return error(500, "Unable to load seller verification status.");
+    }
     if (verification == null) {
       return error(404, "No seller verification session was found.");
     }
@@ -182,14 +215,15 @@ public class KycController {
     }
 
     try {
-      DiditModels.DecisionResponse decision = diditService.retrieveDecision(diditSessionId);
+      DiditModels.Fetched<DiditModels.DecisionResponse> fetched = diditService.retrieveDecision(diditSessionId);
+      DiditModels.DecisionResponse decision = fetched.data();
       String newStatus = decision.status() != null ? decision.status() : status;
       SellerVerificationService.UpdateResult update = sellerVerificationService.applyUpdate(
           new SellerVerificationService.UpdateInput(
               user.id(), diditSessionId, newStatus, decision.sessionNumber(),
               decision.workflowId(), decision.workflowVersion(), decision.vendorData(),
               decision.sessionUrl() != null ? decision.sessionUrl() : verificationUrl,
-              decision.metadata(), null, null, null, decision,
+              decision.metadata(), null, null, null, fetched.raw(),
               null, null,
               textField(submittedDetails, "store_name"), textField(submittedDetails, "email"),
               payoutFromDetails(submittedDetails)));
@@ -208,7 +242,8 @@ public class KycController {
       body.put("status", status);
       body.put("applicationStatus", applicationStatus);
       body.put("verificationUrl", verificationUrl);
-      body.put("refreshError", e.getMessage() != null ? e.getMessage() : "Unable to refresh Didit status yet.");
+      log.warn("Didit status refresh failed: {}", e.toString());
+      body.put("refreshError", "Unable to refresh Didit status yet.");
       return ResponseEntity.ok(body);
     }
   }
@@ -219,17 +254,37 @@ public class KycController {
     return supabase.resolveUser(request.getHeader("Authorization"), request.getHeader("Cookie"));
   }
 
+  /**
+   * Port of {@code getOrigin} in the session route: the browser's origin (the Next.js site), used
+   * as-is on localhost, otherwise {@code NEXT_PUBLIC_SITE_URL}. Behind the Next.js proxy the Host
+   * header is this backend, so the original host is taken from X-Forwarded-Host instead.
+   */
   private String getOrigin(HttpServletRequest request) {
     String origin = request.getHeader("Origin");
     if (origin == null || origin.isBlank()) {
-      String scheme = request.getScheme();
-      String host = request.getHeader("Host");
-      if (host != null) origin = scheme + "://" + host;
-      else origin = props.getSiteUrl();
+      String forwardedHost = request.getHeader("X-Forwarded-Host");
+      String forwardedProto = request.getHeader("X-Forwarded-Proto");
+      if (forwardedHost != null && !forwardedHost.isBlank()) {
+        String proto = forwardedProto != null && !forwardedProto.isBlank()
+            ? forwardedProto.split(",")[0].trim() : "https";
+        origin = proto + "://" + forwardedHost.split(",")[0].trim();
+      } else {
+        origin = props.getSiteUrl();
+      }
     }
+    origin = origin.replaceAll("/+$", "");
     if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return origin;
     String siteUrl = props.getSiteUrl();
-    return siteUrl != null && !siteUrl.isBlank() ? siteUrl : origin;
+    return siteUrl != null && !siteUrl.isBlank() ? siteUrl.replaceAll("/+$", "") : origin;
+  }
+
+  /** Malformed or wrong-type request body: same message as the TypeScript route. */
+  @ExceptionHandler({
+    org.springframework.http.converter.HttpMessageNotReadableException.class,
+    org.springframework.web.HttpMediaTypeNotSupportedException.class
+  })
+  public ResponseEntity<Map<String, Object>> invalidBody(Exception e) {
+    return error(400, "Invalid seller application payload.");
   }
 
   private static String normalizePhone(String phone) {
@@ -243,8 +298,12 @@ public class KycController {
     return "bank_transfer";
   }
 
-  private static String verificationUrl(DiditModels.CreateSessionResponse session) {
-    return session.url();
+  /** Port of {@code getVerificationUrl}: {@code url}, else {@code session_url}. */
+  private static String verificationUrl(JsonNode payload) {
+    if (payload == null) return null;
+    if (payload.path("url").isTextual()) return payload.get("url").asText();
+    if (payload.path("session_url").isTextual()) return payload.get("session_url").asText();
+    return null;
   }
 
   private static String textField(JsonNode node, String key) {

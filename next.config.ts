@@ -6,15 +6,27 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
 
   async rewrites() {
-    // The admin panel talks to the Spring Boot backend through this same-origin
-    // path, so its HttpOnly session cookies work without any CORS setup.
+    // These paths are served by the Spring Boot backend. The browser keeps calling the same
+    // same-origin URLs, so login cookies work without any CORS setup.
     const backend = (process.env.BACKEND_URL ?? "http://localhost:8080").replace(/\/$/, "");
-    return [
-      {
-        source: "/admin-api/:path*",
-        destination: `${backend}/api/admin/:path*`,
-      },
-    ];
+    return {
+      // beforeFiles: checked before Next.js's own routes, so Java always answers these.
+      beforeFiles: [
+        // Seller dashboard API (listings, key vault, orders, payouts, settings, uploads).
+        { source: "/api/seller/:path*", destination: `${backend}/api/seller/:path*` },
+        // Seller identity verification (Didit) and Didit's webhook.
+        { source: "/api/kyc/:path*", destination: `${backend}/api/kyc/:path*` },
+        { source: "/api/webhooks/didit", destination: `${backend}/api/webhooks/didit` },
+        // Listing images uploaded by sellers. Next.js only serves public/ files that existed
+        // at build time, so images uploaded later are served by the backend.
+        { source: "/uploads/:path*", destination: `${backend}/uploads/:path*` },
+      ],
+      afterFiles: [
+        // Admin panel API.
+        { source: "/admin-api/:path*", destination: `${backend}/api/admin/:path*` },
+      ],
+      fallback: [],
+    };
   },
 
   async headers() {

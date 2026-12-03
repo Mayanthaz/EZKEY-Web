@@ -1,11 +1,15 @@
 package com.ezkey.config;
 
 import com.ezkey.admin.AdminAuthInterceptor;
+import com.ezkey.seller.auth.SellerAuthInterceptor;
+import com.ezkey.seller.auth.SellerUserArgumentResolver;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -21,12 +25,25 @@ public class WebConfig implements WebMvcConfigurer {
 
   private final AdminAuthInterceptor adminAuthInterceptor;
 
-  public WebConfig(AppProperties props, AdminAuthInterceptor adminAuthInterceptor) {
+  private final SellerAuthInterceptor sellerAuthInterceptor;
+
+  private final SellerUserArgumentResolver sellerUserArgumentResolver;
+
+  public WebConfig(
+      AppProperties props,
+      AdminAuthInterceptor adminAuthInterceptor,
+      SellerAuthInterceptor sellerAuthInterceptor,
+      SellerUserArgumentResolver sellerUserArgumentResolver) {
     this.props = props;
     this.adminAuthInterceptor = adminAuthInterceptor;
+    this.sellerAuthInterceptor = sellerAuthInterceptor;
+    this.sellerUserArgumentResolver = sellerUserArgumentResolver;
   }
 
-  /** Every admin route requires an admin session, except the endpoints that create/end one. */
+  /**
+   * Every admin route requires an admin session, except the endpoints that create/end one. Every
+   * seller route requires a verified seller.
+   */
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     registry
@@ -34,6 +51,13 @@ public class WebConfig implements WebMvcConfigurer {
         .addPathPatterns("/api/admin/**")
         .excludePathPatterns(
             "/api/admin/auth/login", "/api/admin/auth/refresh", "/api/admin/auth/logout");
+    // Every seller route requires a signed-in user with seller access (no exceptions).
+    registry.addInterceptor(sellerAuthInterceptor).addPathPatterns("/api/seller", "/api/seller/**");
+  }
+
+  @Override
+  public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+    resolvers.add(sellerUserArgumentResolver);
   }
 
   @Bean

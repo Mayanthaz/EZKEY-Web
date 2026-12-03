@@ -21,7 +21,22 @@ import org.springframework.stereotype.Service;
 @Service
 public class DiditService {
 
-  static final String FREE_KYC_WORKFLOW_ID = "54a83627-35c6-468c-b579-7be7d47dd4db";
+  private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DiditService.class);
+
+  /** A failed Didit call. The message is for logs only; callers return a generic error. */
+  public static class DiditException extends RuntimeException {
+    private final int status;
+
+    public DiditException(int status, String message) {
+      super(message);
+      this.status = status;
+    }
+
+    public int getStatus() {
+      return status;
+    }
+  }
+
 
   private final AppProperties props;
   private final ObjectMapper objectMapper;
@@ -33,13 +48,15 @@ public class DiditService {
     this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
   }
 
+  /** Port of {@code getDiditWorkflowId()}: {@code DIDIT_WORKFLOW_ID}, else the EZKEY default. */
   public String getWorkflowId() {
-    return FREE_KYC_WORKFLOW_ID;
+    return props.getDidit().getWorkflowId();
   }
 
   // ---- public API mirroring lib/didit.ts ---------------------------------
 
-  public DiditModels.CreateSessionResponse createSession(DiditModels.CreateSessionInput input) {
+  public DiditModels.Fetched<DiditModels.CreateSessionResponse> createSession(
+      DiditModels.CreateSessionInput input) {
     String idCountry = normalizeCountryToIso3(input.idCountry());
     Map<String, Object> expectedDetails = new LinkedHashMap<>(splitName(input.legalName()));
     if (input.dateOfBirth() != null) expectedDetails.put("date_of_birth", input.dateOfBirth());
@@ -73,7 +90,7 @@ public class DiditService {
     return diditFetch("/v3/session/", "POST", body, DiditModels.CreateSessionResponse.class);
   }
 
-  public DiditModels.DecisionResponse retrieveDecision(String sessionId) {
+  public DiditModels.Fetched<DiditModels.DecisionResponse> retrieveDecision(String sessionId) {
     return diditFetch("/v3/session/" + encode(sessionId) + "/decision/", "GET", null, DiditModels.DecisionResponse.class);
   }
 
@@ -94,14 +111,27 @@ public class DiditService {
     return null;
   }
 
+  /**
+   * Maps a Didit session status to {@code seller_verifications.application_status}.
+   *
+   * <p>Two-stage verification: Didit can never produce {@code "verified"}. A Didit
+   * {@code "Approved"} result only means the identity check passed and the application now waits
+   * for an admin ({@code "submitted"}); {@code "verified"} is set only by the admin decision
+   * endpoint.
+   */
   public static String mapDiditStatusToVerificationStatus(String status) {
     if (status == null) return "pending";
     return switch (status) {
-      case "Approved" -> "verified";
+      case "Approved" -> "submitted"; // waiting for admin review
       case "Declined", "Expired", "Abandoned", "Kyc Expired", "KYC Expired" -> "rejected";
       case "In Progress", "In Review", "Resubmitted", "Awaiting User" -> "submitted";
       default -> "pending";
     };
+  }
+
+  /** True when Didit's own check passed (the first of the two stages). */
+  public static boolean isDiditApproved(String status) {
+    return "Approved".equals(status);
   }
 
   public static boolean isSubmittedStatus(String status) {
@@ -127,7 +157,12 @@ public class DiditService {
     };
   }
 
-  private <T> T diditFetch(String path, String method, Object body, Class<T> type) {
+  /**
+   * Calls Didit and returns the typed fields plus the full JSON (stored as provider_payload /
+   * raw_decision, so the admin review sees all of Didit's evidence). Didit's error text is logged,
+   * never returned to the browser.
+   */
+  private <T> DiditModels.Fetched<T> diditFetch(String path, String method, Object body, Class<T> type) {
     String apiKey = props.getDidit().getApiKey();
     if (apiKey == null || apiKey.isBlank()) throw new IllegalStateException("Missing DIDIT_API_KEY");
     String base = props.getDidit().getApiBaseUrl();
@@ -152,18 +187,25 @@ public class DiditService {
         } catch (Exception ignored) {
           if (res.body() != null && !res.body().isBlank()) message = res.body();
         }
-        throw new RuntimeException(message);
+        log.warn("Didit {} {} failed: {}", method, path.replaceAll("/session/[^/]+/", "/session/*/"), message);
+        throw new DiditException(res.statusCode(), message);
       }
-      return objectMapper.readValue(res.body(), type);
+      JsonNode raw = objectMapper.readTree(res.body());
+      return new DiditModels.Fetched<>(objectMapper.treeToValue(raw, type), raw);
     } catch (RuntimeException re) {
       throw re;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new DiditException(0, "interrupted");
     } catch (Exception e) {
-      throw new RuntimeException(e.getMessage(), e);
+      log.warn("Didit {} request failed: {}", method, e.toString());
+      throw new DiditException(0, e.toString());
     }
   }
 
   private static String encode(String value) {
-    try { return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8); }
+    // Like encodeURIComponent: a space becomes %20, not '+'.
+    try { return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"); }
     catch (Exception e) { return value; }
   }
 }

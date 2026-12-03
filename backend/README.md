@@ -36,3 +36,39 @@ the backend is not on `http://localhost:8080`.
 | `GET /api/admin/orders` | Read-only order list |
 | `GET/PATCH /api/admin/disputes[/{id}]` | Review and record dispute decisions (does not move escrow funds) |
 | `GET /api/admin/audit-log` | Every admin login and change |
+
+## Seller API
+
+The seller dashboard, seller KYC (Didit) and listing images are served by this backend. Next.js
+forwards these paths to it (`beforeFiles` rewrites in `next.config.ts`; the old TypeScript routes
+were removed):
+
+| Path | Purpose |
+|---|---|
+| `/api/seller/stats`, `/listings[/{id}[/keys]]`, `/orders[/{id}/deliver]`, `/payouts`, `/settings`, `/notifications`, `/upload` | Seller dashboard (same JSON as the old Next.js routes) |
+| `/api/kyc/didit/session`, `/status` | Start / check Didit identity verification (`/approve` always returns 403) |
+| `/api/webhooks/didit` | Didit webhook (signature checked) |
+| `/uploads/listings/{file}` | Public listing images |
+
+- **Data**: real Supabase tables (`listings`, `listing_keys`, `orders`, `escrow_transactions`,
+  `withdrawals`, `vendor_details`, `notifications`, `profiles`). No migration file was changed.
+- **Seller access** (two-stage verification): Didit approves the identity check, which only moves the
+  application to `submitted`; an admin then approves it in the admin panel, which sets
+  `application_status = verified` and `role = seller`. Admin approval is refused until Didit has
+  approved. Suspended or banned accounts never get seller access.
+- **Every request** needs the normal site login (Supabase cookie or `Authorization: Bearer`) and
+  seller access; checks are cached for 30 seconds. Each seller only ever sees or changes their own rows.
+- **Cross-site protection**: create/update/delete requests from another site are refused, using the
+  browser's `Sec-Fetch-Site` / `Origin` headers. The frontend needs no extra header.
+- **Rate limits** (per seller, per backend instance): 120 requests/minute overall, 20 uploads/minute,
+  30 key additions/minute, 5 payout requests/hour.
+- **Encryption**: game keys, payout destinations and bank details are encrypted (AES-256-GCM) before
+  they are stored and only returned masked. Set `KEY_ENCRYPTION_SECRET` in `.env.local` (at least 32
+  characters: `openssl rand -base64 32`). **Back it up**: if it is lost, stored keys cannot be read.
+- **Payouts** are limited to `profiles.balance` (money released from escrow when buyers confirm),
+  deducted atomically, and created as `withdrawals` with status `pending`.
+- **Uploads**: PNG/JPEG/WEBP up to 5 MB, checked by content, saved as `listing_<uuid>.<ext>` in
+  `public/uploads/listings` of the Next.js project (or `SELLER_UPLOAD_DIR`).
+- **Audit**: payouts, key additions, deliveries, uploads and settings changes are logged under the
+  logger `com.ezkey.seller.audit` (ids and amounts only, never key values).
+- **Didit**: `DIDIT_API_KEY`, `DIDIT_WEBHOOK_SECRET`, optional `DIDIT_WORKFLOW_ID`.

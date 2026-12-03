@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, ShieldCheck, AlertCircle, Sparkles, HelpCircle } from "lucide-react";
+import { Loader2, ShieldCheck, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { InbuiltKycModal } from "@/components/seller/InbuiltKycModal";
@@ -163,71 +163,52 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
 
       const data = await readSessionResponse(response);
 
+      // Identity must be checked by Didit (then reviewed by an admin). There is no fallback that
+      // skips Didit: the old fallbacks opened a simulated scanner that self-approved the seller.
       if (data.url) {
         setModalDiditUrl(data.url);
         setModalSessionId(data.sessionId || null);
         setIsModalOpen(true);
-      } else if (data.sessionId) {
-        setModalDiditUrl(null);
-        setModalSessionId(data.sessionId);
-        setIsModalOpen(true);
       } else if (response.status === 401) {
         setError(data.error || "Please log in to initiate seller KYC.");
       } else {
-        // Launch Inbuilt Scanner fallback
-        setModalDiditUrl(null);
-        setModalSessionId("inbuilt_session");
-        setIsModalOpen(true);
+        setError(
+          data.error ||
+            "Could not start the Didit identity check. Please try again in a moment.",
+        );
       }
     } catch {
-      // Offline fallback: launch Inbuilt Camera Scanner directly
-      setModalDiditUrl(null);
-      setModalSessionId("inbuilt_offline");
-      setIsModalOpen(true);
+      setError(
+        "Could not reach the verification service. Check your connection and try again.",
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
-  const openDirectInbuiltScanner = () => {
-    setModalDiditUrl(null);
-    setModalSessionId(`inbuilt_${Date.now()}`);
-    setIsModalOpen(true);
-  };
-
   return (
     <>
-      <div className="flex flex-col items-start gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col items-stretch gap-3 sm:items-end">
+        <div className="flex flex-col items-stretch sm:items-end">
           <button
             type="button"
             onClick={startKyc}
             disabled={isLoading}
-            className="btn-neon shrink-0 text-sm !px-7 !py-3.5 disabled:cursor-not-allowed disabled:opacity-70 shadow-lg shadow-neon-purple/20"
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-[#7c3aed] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#6d28d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-purple/50 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <span className="relative z-10 flex items-center gap-2">
+            <span className="flex items-center gap-2">
               {isLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-white" />
               ) : (
-                <ShieldCheck className="h-4 w-4 text-neon-green" />
+                <ShieldCheck className="h-4 w-4" />
               )}
-              {isLoading ? "Starting Verification..." : "Launch Inbuilt KYC Verification"}
+              {isLoading ? "Starting Verification..." : "Start Identity Verification"}
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openDirectInbuiltScanner}
-            className="px-4 py-3 text-xs font-semibold rounded-xl border border-neon-blue/40 bg-neon-blue/10 hover:bg-neon-blue/20 text-neon-blue transition-all flex items-center gap-1.5"
-            title="Open camera document & face liveness scanner immediately"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Quick Camera Scanner
           </button>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300">
+          <div role="alert" className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 text-left">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
             <div className="leading-relaxed">
               {error}{" "}

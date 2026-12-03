@@ -2,12 +2,16 @@ package com.ezkey.didit;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
 /** Port of the types in {@code lib/didit.ts}. */
 public final class DiditModels {
 
   private DiditModels() {}
+
+  /** A Didit response: the fields EZKEY reads, plus the complete JSON as Didit sent it. */
+  public record Fetched<T>(T data, JsonNode raw) {}
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record CreateSessionResponse(

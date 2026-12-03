@@ -2,6 +2,8 @@ package com.ezkey.admin;
 
 import static com.ezkey.admin.AdminDataClient.enc;
 
+import com.ezkey.didit.DiditService;
+import com.ezkey.seller.auth.SellerAuthService;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,12 +48,18 @@ public class AdminApiController {
       Set.of("paid", "processing", "delivered", "completed");
   private static final Pattern SAFE_SEARCH = Pattern.compile("[^\\p{L}\\p{N} _.@-]");
 
+  /** Marks verifications created by the removed self-approval route (no real Didit check). */
+  static final String SELF_APPROVED_WORKFLOW = "inbuilt_biometric_kyc";
+
   private final AdminDataClient data;
   private final AdminAuditService audit;
+  private final SellerAuthService sellerAuth;
 
-  public AdminApiController(AdminDataClient data, AdminAuditService audit) {
+  public AdminApiController(
+      AdminDataClient data, AdminAuditService audit, SellerAuthService sellerAuth) {
     this.data = data;
     this.audit = audit;
+    this.sellerAuth = sellerAuth;
   }
 
   // ================================================================ dashboard
@@ -200,12 +208,20 @@ public class AdminApiController {
     boolean approve = decision.equals("approve");
 
     JsonNode existing =
-        data.rows("seller_verifications", "select=id,user_id,application_status&id=eq." + id + "&limit=1");
+        data.rows("seller_verifications",
+            "select=id,user_id,application_status,status,workflow_id,didit_session_id&id=eq." + id
+                + "&limit=1");
     if (existing.isEmpty()) {
       throw new AdminException(404, "NOT_FOUND", "Verification not found.");
     }
     String userId = existing.get(0).path("user_id").asText();
     requireUuid(userId);
+
+    // Two-stage verification: an admin can only approve after Didit's identity check passed.
+    if (approve && !passedDiditCheck(existing.get(0))) {
+      throw new AdminException(409, "DIDIT_NOT_APPROVED",
+          "Didit has not approved this identity check yet. Approve only after the provider status is Approved.");
+    }
 
     Map<String, Object> patch = new LinkedHashMap<>();
     patch.put("application_status", approve ? "verified" : "rejected");
@@ -225,10 +241,25 @@ public class AdminApiController {
     } else {
       data.patch("profiles", "id=eq." + userId, Map.of("is_verified", false));
     }
+    data.patch("vendor_details", "user_id=eq." + userId,
+        Map.of("id_verification_status", patch.get("application_status")));
+    // Apply the decision to the seller API now instead of after its 30-second cache.
+    sellerAuth.evictUser(userId);
 
     audit.record(admin, "verification." + decision, "seller_verification", id,
         Map.of("user_id", userId), AdminAuthController.clientIp(request));
     return Map.of("ok", true, "application_status", patch.get("application_status"));
+  }
+
+  /**
+   * True only for a real Didit approval: provider status {@code Approved}, and not a record made by
+   * the removed self-approval route (which wrote "Approved" without any Didit check).
+   */
+  static boolean passedDiditCheck(JsonNode verification) {
+    String sessionId = verification.path("didit_session_id").asText("");
+    return DiditService.isDiditApproved(verification.path("status").asText(null))
+        && !SELF_APPROVED_WORKFLOW.equals(verification.path("workflow_id").asText(""))
+        && !sessionId.startsWith("inbuilt_");
   }
 
   // ================================================================ listings
