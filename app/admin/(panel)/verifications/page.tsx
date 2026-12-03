@@ -82,10 +82,15 @@ export default function AdminVerificationsPage() {
                   <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{dateTime(v.created_at)}</td>
                   <td className={tdClass}>
                     <div className="flex gap-2">
-                      {v.application_status !== "verified" && (
+                      {/* Two-stage verification: approve only after Didit approved the identity check
+                          (the backend enforces this too). */}
+                      {v.application_status !== "verified" && v.status === "Approved" && (
                         <Button size="sm" variant="outline" className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => decide(v, "approve")}>
                           <Check className="h-3.5 w-3.5" /> Approve
                         </Button>
+                      )}
+                      {v.application_status !== "verified" && v.status !== "Approved" && (
+                        <span className="self-center text-xs text-muted-foreground">Waiting for Didit</span>
                       )}
                       {v.application_status !== "rejected" && (
                         <Button size="sm" variant="outline" className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => decide(v, "reject")}>

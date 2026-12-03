@@ -23,6 +23,7 @@ public class AppProperties {
   private Didit didit = new Didit();
   private Cors cors = new Cors();
   private Cookies cookies = new Cookies();
+  private Seller seller = new Seller();
 
   /** Port of {@code hasEnvVars} in {@code lib/utils.ts}. */
   public boolean hasEnvVars() {
@@ -78,6 +79,14 @@ public class AppProperties {
     this.cookies = cookies;
   }
 
+  public Seller getSeller() {
+    return seller;
+  }
+
+  public void setSeller(Seller seller) {
+    this.seller = seller;
+  }
+
   public static class Supabase {
     private String url = "";
     private String anonKey = "";
@@ -112,6 +121,18 @@ public class AppProperties {
     private String apiBaseUrl = "https://verification.didit.me";
     private String apiKey = "";
     private String webhookSecret = "";
+    /** {@code DIDIT_WORKFLOW_ID}; default is the workflow the TypeScript code uses. */
+    private String workflowId = "0a73d8b2-2692-405d-93b0-1e7c592b3f18";
+
+    public String getWorkflowId() {
+      return workflowId == null || workflowId.isBlank()
+          ? "0a73d8b2-2692-405d-93b0-1e7c592b3f18"
+          : workflowId.trim();
+    }
+
+    public void setWorkflowId(String workflowId) {
+      this.workflowId = workflowId;
+    }
 
     public String getApiBaseUrl() {
       return apiBaseUrl;
@@ -166,6 +187,37 @@ public class AppProperties {
 
     public void setSecure(boolean secure) {
       this.secure = secure;
+    }
+  }
+
+  /** Seller API settings. */
+  public static class Seller {
+    /**
+     * Secret used to encrypt game keys and bank details before they are stored
+     * ({@code KEY_ENCRYPTION_SECRET}). Losing it makes stored keys unreadable.
+     */
+    private String keyEncryptionSecret = "";
+
+    /**
+     * Folder for listing images ({@code SELLER_UPLOAD_DIR}). Empty means
+     * {@code public/uploads/listings} of the Next.js project next to this backend.
+     */
+    private String uploadDir = "";
+
+    public String getUploadDir() {
+      return uploadDir;
+    }
+
+    public void setUploadDir(String uploadDir) {
+      this.uploadDir = uploadDir;
+    }
+
+    public String getKeyEncryptionSecret() {
+      return keyEncryptionSecret;
+    }
+
+    public void setKeyEncryptionSecret(String keyEncryptionSecret) {
+      this.keyEncryptionSecret = keyEncryptionSecret;
     }
   }
 }

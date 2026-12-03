@@ -5,12 +5,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,6 +25,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class SupabaseClient {
+
+  private static final Logger log = LoggerFactory.getLogger(SupabaseClient.class);
+  private static final Pattern UUID_PATTERN =
+      Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
   private final AppProperties props;
   private final ObjectMapper objectMapper;
@@ -46,50 +54,17 @@ public class SupabaseClient {
     return fetchUser(token);
   }
 
-  /** Extracts {@code sb-*-auth-token} from cookies (Supabase SSR cookie). */
+  /**
+   * Reads the Supabase SSR session cookie ({@code sb-<project-ref>-auth-token}) and verifies its
+   * access token with Supabase Auth. Only Supabase auth cookies are considered; any other cookie
+   * (for example the admin session cookie) is ignored.
+   */
   public SupabaseUser getUserFromCookies(String cookieHeader) {
-    if (cookieHeader == null || cookieHeader.isBlank()) {
-      return null;
-    }
-    // @supabase/ssr stores the session in "sb-<ref>-auth-token", split into ".0", ".1", ...
-    // chunks when large. The value is "base64-<base64url JSON>" (or raw JSON in older versions).
-    java.util.TreeMap<Integer, String> chunks = new java.util.TreeMap<>();
-    String whole = null;
-    for (String part : cookieHeader.split(";")) {
-      String trimmed = part.trim();
-      int eq = trimmed.indexOf('=');
-      if (eq <= 0) continue;
-      String name = trimmed.substring(0, eq);
-      String value = trimmed.substring(eq + 1);
-      if (!name.startsWith("sb-") || !name.contains("-auth-token")) continue;
-      int idx = name.lastIndexOf("-auth-token");
-      String suffix = name.substring(idx + "-auth-token".length());
-      if (suffix.isEmpty()) {
-        whole = value;
-      } else if (suffix.matches("\\.\\d+")) {
-        chunks.put(Integer.parseInt(suffix.substring(1)), value);
-      }
-    }
-    String raw = whole != null ? whole : (chunks.isEmpty() ? null : String.join("", chunks.values()));
-    String token = accessTokenFromSessionCookie(raw);
-    return token == null ? null : tryFetchUser(token);
-  }
-
-  private String accessTokenFromSessionCookie(String raw) {
-    if (raw == null || raw.isBlank()) return null;
-    try {
-      String value = java.net.URLDecoder.decode(raw, StandardCharsets.UTF_8);
-      if (value.startsWith("base64-")) {
-        value = new String(
-            java.util.Base64.getUrlDecoder().decode(value.substring(7).replace("=", "")),
-            StandardCharsets.UTF_8);
-      }
-      JsonNode node = objectMapper.readTree(value);
-      if (node.isArray() && !node.isEmpty()) return node.get(0).asText(null);
-      return node.path("access_token").asText(null);
-    } catch (Exception e) {
-      return null;
-    }
+    String accessToken =
+        SupabaseSessionCookies.extractAccessToken(
+            cookieHeader, SupabaseSessionCookies.storageKeyFor(props.getSupabase().getUrl()),
+            objectMapper);
+    return accessToken == null ? null : tryFetchUser(accessToken);
   }
 
   public SupabaseUser resolveUser(String authorizationHeader, String cookieHeader) {
@@ -222,53 +197,71 @@ public class SupabaseClient {
     return props.getSupabase().getUrl() + "/rest/v1";
   }
 
+  /**
+   * Latest verification of a user (or the one with {@code sessionId}). Returns {@code null} when
+   * there is none; throws {@link IllegalStateException} when the database call fails.
+   */
   public JsonNode selectSellerVerificationByUser(String userId, String sessionId) {
+    String filter = "user_id=eq." + enc(requireUuid(userId));
+    if (sessionId != null) {
+      filter += "&didit_session_id=eq." + enc(sessionId);
+    }
+    String query =
+        "select=didit_session_id,status,application_status,verification_url,submitted_details,created_at&"
+            + filter
+            + "&order=created_at.desc&limit=1";
+    return firstRowOrThrow("seller_verifications", query);
+  }
+
+  /** {@code null} when no verification has this session id; throws when the database fails. */
+  public JsonNode selectSellerVerificationBySessionId(String sessionId) {
+    return firstRowOrThrow(
+        "seller_verifications", "select=user_id&didit_session_id=eq." + enc(sessionId) + "&limit=1");
+  }
+
+  private JsonNode firstRowOrThrow(String table, String query) {
     try {
-      String filter = "user_id=eq." + userId;
-      if (sessionId != null) {
-        filter += "&didit_session_id=eq." + sessionId;
-      }
-      String uri = restBase() + "/seller_verifications?select=didit_session_id,status,application_status,verification_url,submitted_details,created_at&" + filter;
-      if (sessionId == null) {
-        uri += "&order=created_at.desc&limit=1";
-      }
       HttpRequest req =
           HttpRequest.newBuilder()
-              .uri(URI.create(uri))
+              .uri(URI.create(restBase() + "/" + table + "?" + query))
               .header("apikey", adminKey())
               .header("Authorization", "Bearer " + adminKey())
               .GET()
               .timeout(Duration.ofSeconds(10))
               .build();
       HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-      if (res.statusCode() != 200) return null;
+      if (res.statusCode() != 200) {
+        log.warn("PostgREST select {} -> {} {}", table, res.statusCode(), res.body());
+        throw new IllegalStateException("Database request failed.");
+      }
       JsonNode arr = objectMapper.readTree(res.body());
-      if (arr.isArray() && !arr.isEmpty()) return arr.get(0);
-      return null;
+      return arr.isArray() && !arr.isEmpty() ? arr.get(0) : null;
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Database request interrupted.");
     } catch (Exception e) {
-      return null;
+      log.warn("PostgREST select {} failed: {}", table, e.toString());
+      throw new IllegalStateException("Database request failed.");
     }
   }
 
-  public JsonNode selectSellerVerificationBySessionId(String sessionId) {
-    try {
-      String uri = restBase() + "/seller_verifications?select=user_id&didit_session_id=eq." + sessionId + "&limit=1";
-      HttpRequest req =
-          HttpRequest.newBuilder()
-              .uri(URI.create(uri))
-              .header("apikey", adminKey())
-              .header("Authorization", "Bearer " + adminKey())
-              .GET()
-              .timeout(Duration.ofSeconds(10))
-              .build();
-      HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-      if (res.statusCode() != 200) return null;
-      JsonNode arr = objectMapper.readTree(res.body());
-      if (arr.isArray() && !arr.isEmpty()) return arr.get(0);
-      return null;
-    } catch (Exception e) {
-      return null;
+  /** Percent-encodes a value placed in a PostgREST filter, so it cannot add query parameters. */
+  public static String enc(String value) {
+    return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8).replace("+", "%20");
+  }
+
+  /** Returns the value if it is a UUID; otherwise throws {@link IllegalArgumentException}. */
+  public static String requireUuid(String value) {
+    if (value == null || !UUID_PATTERN.matcher(value).matches()) {
+      throw new IllegalArgumentException("Not a valid id.");
     }
+    return value;
+  }
+
+  public static boolean isUuid(String value) {
+    return value != null && UUID_PATTERN.matcher(value).matches();
   }
 
   public RestInsertResult insertWebhookEvent(Map<String, Object> record) {
@@ -287,7 +280,8 @@ public class SupabaseClient {
       HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
       return new RestInsertResult(res.statusCode(), res.body());
     } catch (Exception e) {
-      return new RestInsertResult(500, e.getMessage());
+      log.warn("PostgREST webhook event write failed: {}", e.toString());
+      return new RestInsertResult(500, "");
     }
   }
 
@@ -296,7 +290,7 @@ public class SupabaseClient {
       String body = objectMapper.writeValueAsString(patch);
       HttpRequest req =
           HttpRequest.newBuilder()
-              .uri(URI.create(restBase() + "/didit_webhook_events?idempotency_key=eq." + idempotencyKey))
+              .uri(URI.create(restBase() + "/didit_webhook_events?idempotency_key=eq." + enc(idempotencyKey)))
               .header("apikey", adminKey())
               .header("Authorization", "Bearer " + adminKey())
               .header("Content-Type", "application/json")
@@ -307,13 +301,22 @@ public class SupabaseClient {
       HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
       return new RestInsertResult(res.statusCode(), res.body());
     } catch (Exception e) {
-      return new RestInsertResult(500, e.getMessage());
+      log.warn("PostgREST webhook event write failed: {}", e.toString());
+      return new RestInsertResult(500, "");
     }
   }
 
   public record RestInsertResult(int statusCode, String body) {
     public boolean isConflict() { return statusCode == 409; }
     public boolean isSuccess() { return statusCode >= 200 && statusCode < 300; }
+
+    /**
+     * True only for a unique-key violation (Postgres code 23505), i.e. this webhook event was
+     * already stored. Other 409s (for example a foreign-key violation, 23503) are real failures.
+     */
+    public boolean isUniqueViolation() {
+      return body != null && body.contains("\"code\":\"23505\"");
+    }
   }
 
   /** Generic upsert via PostgREST - mirrors supabase.from(...).upsert(record, { onConflict }). */
@@ -322,7 +325,7 @@ public class SupabaseClient {
       String body = objectMapper.writeValueAsString(record);
       HttpRequest req =
           HttpRequest.newBuilder()
-              .uri(URI.create(restBase() + "/" + table + "?on_conflict=" + onConflict))
+              .uri(URI.create(restBase() + "/" + table + "?on_conflict=" + enc(onConflict)))
               .header("apikey", adminKey())
               .header("Authorization", "Bearer " + adminKey())
               .header("Content-Type", "application/json")
@@ -332,7 +335,8 @@ public class SupabaseClient {
               .build();
       HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
-        throw new RuntimeException("PostgREST upsert failed (" + res.statusCode() + "): " + res.body());
+        log.warn("PostgREST upsert {} -> {} {}", table, res.statusCode(), res.body());
+        throw new IllegalStateException("Database write failed.");
       }
     } catch (RuntimeException re) {
       throw re;
@@ -346,7 +350,7 @@ public class SupabaseClient {
       String body = objectMapper.writeValueAsString(patch);
       HttpRequest req =
           HttpRequest.newBuilder()
-              .uri(URI.create(restBase() + "/profiles?id=eq." + userId))
+              .uri(URI.create(restBase() + "/profiles?id=eq." + requireUuid(userId)))
               .header("apikey", adminKey())
               .header("Authorization", "Bearer " + adminKey())
               .header("Content-Type", "application/json")
@@ -356,7 +360,8 @@ public class SupabaseClient {
               .build();
       HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
       if (res.statusCode() < 200 || res.statusCode() >= 300) {
-        throw new RuntimeException("Profile update failed (" + res.statusCode() + "): " + res.body());
+        log.warn("PostgREST profile update -> {} {}", res.statusCode(), res.body());
+        throw new IllegalStateException("Database write failed.");
       }
     } catch (RuntimeException re) {
       throw re;

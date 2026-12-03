@@ -16,12 +16,14 @@ type KycStatusResponse = {
   error?: string;
 };
 
+// Two-stage verification: Didit checks identity first, then an EZKEY admin reviews the
+// application. Only applicationStatus "verified" (set by the admin) means seller tools are unlocked.
 function getStatusCopy(status?: string, applicationStatus?: string) {
-  if (applicationStatus === "verified" || status === "Approved") {
+  if (applicationStatus === "verified") {
     return {
       title: "Seller verification approved",
       description:
-        "Your Didit KYC is approved. Seller tools are now available in your dashboard.",
+        "Your seller application is approved. Seller tools are now available in your dashboard.",
       icon: CheckCircle,
       badge: "badge-success",
     };
@@ -31,9 +33,19 @@ function getStatusCopy(status?: string, applicationStatus?: string) {
     return {
       title: "Seller verification needs attention",
       description:
-        "Didit could not approve this verification. Review the result and start a new application if needed.",
+        "Your seller application was not approved. Review the result and start a new application if needed.",
       icon: XCircle,
       badge: "badge-danger",
+    };
+  }
+
+  if (status === "Approved") {
+    return {
+      title: "Identity verified - waiting for admin review",
+      description:
+        "Didit has confirmed your identity. An EZKEY admin will now review your application and unlock seller tools once it is approved.",
+      icon: Clock,
+      badge: "badge-warning",
     };
   }
 

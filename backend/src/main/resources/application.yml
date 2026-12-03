@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: ezkey-backend
+  servlet:
+    multipart:
+      # Listing images: 5 MB per file, like the Next.js upload route.
+      max-file-size: 5MB
+      max-request-size: 6MB
+      # Parse the upload only when the controller reads it, i.e. after the seller check, so
+      # anonymous requests cannot make the server read large bodies.
+      resolve-lazily: true
   jackson:
     default-property-inclusion: always
 
@@ -23,11 +31,18 @@ ezkey:
     api-base-url: ${DIDIT_API_BASE_URL:https://verification.didit.me}
     api-key: ${DIDIT_API_KEY:}
     webhook-secret: ${DIDIT_WEBHOOK_SECRET:}
+    workflow-id: ${DIDIT_WORKFLOW_ID:0a73d8b2-2692-405d-93b0-1e7c592b3f18}
   cors:
     # Comma separated list of allowed browser origins for the Next.js frontend.
     allowed-origins: ${BACKEND_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   cookies:
     secure: ${BACKEND_COOKIE_SECURE:false}
+  seller:
+    # Encrypts game keys and bank details before they are stored. Must be at least 32 characters;
+    # generate one with:  openssl rand -base64 32
+    key-encryption-secret: ${KEY_ENCRYPTION_SECRET:}
+    # Where listing images are saved. Empty = public/uploads/listings of the Next.js project.
+    upload-dir: ${SELLER_UPLOAD_DIR:}
 
 logging:
   level:

@@ -145,15 +145,26 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
 
       const data = await readSessionResponse(response);
 
+      // Identity must be checked by Didit (then reviewed by an admin). There is no fallback that
+      // skips Didit: the old fallbacks opened a simulated scanner that self-approved the seller.
       if (response.ok && data.url) {
         // Hand off to Didit's hosted verification. Didit redirects back to
         // /become-a-seller/kyc-result, which polls the backend for the decision.
         window.location.assign(data.url);
         return;
       }
-      setError(data.error || "Unable to start identity verification. Please try again.");
+      if (response.status === 401) {
+        setError(data.error || "Please log in to initiate seller KYC.");
+      } else {
+        setError(
+          data.error ||
+            "Could not start the Didit identity check. Please try again in a moment.",
+        );
+      }
     } catch {
-      setError("Unable to reach the verification service. Please try again.");
+      setError(
+        "Could not reach the verification service. Check your connection and try again.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -161,28 +172,27 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
 
   return (
     <>
-      <div className="flex flex-col items-start gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-col items-stretch gap-3 sm:items-end">
+        <div className="flex flex-col items-stretch sm:items-end">
           <button
             type="button"
             onClick={startKyc}
             disabled={isLoading}
-            className="btn-neon shrink-0 text-[15px] !px-7 !py-3.5 disabled:cursor-not-allowed disabled:opacity-70 shadow-lg shadow-neon-purple/20"
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-[#7c3aed] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#6d28d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-purple/50 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            <span className="relative z-10 flex items-center gap-2">
+            <span className="flex items-center gap-2">
               {isLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-white" />
               ) : (
-                <ShieldCheck className="h-4 w-4 text-neon-green" />
+                <ShieldCheck className="h-4 w-4" />
               )}
               {isLoading ? "Starting Verification..." : "Start Identity Verification"}
             </span>
           </button>
-
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300">
+          <div role="alert" className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 text-left">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
             <div className="leading-relaxed">
               {error}{" "}
@@ -195,7 +205,6 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
           </div>
         )}
       </div>
-
     </>
   );
 }

@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/webhooks/didit")
 public class DiditWebhookController {
 
+  private static final org.slf4j.Logger log =
+      org.slf4j.LoggerFactory.getLogger(DiditWebhookController.class);
+
   private static final Set<String> SESSION_WEBHOOK_TYPES = Set.of("status.updated", "data.updated");
   private static final Set<String> ACCEPTED_WEBHOOK_TYPES = Set.of(
       "status.updated", "data.updated",
@@ -56,7 +59,8 @@ public class DiditWebhookController {
     byte[] rawBody = request.getInputStream().readAllBytes();
     String rawBodyText = new String(rawBody, java.nio.charset.StandardCharsets.UTF_8);
 
-    Map<String, String> headers = new LinkedHashMap<>();
+    // Header names are case-insensitive (Didit may send X-Timestamp or x-timestamp).
+    Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     Enumeration<String> names = request.getHeaderNames();
     while (names != null && names.hasMoreElements()) {
       String name = names.nextElement();
@@ -67,7 +71,9 @@ public class DiditWebhookController {
     try {
       verification = webhookService.verify(rawBody, headers, webhookSecret);
     } catch (IllegalArgumentException e) {
-      System.err.println("Didit webhook signature validation failed: " + e.getMessage() + " rawBody=" + rawBodyText);
+      // Never log the body: it contains the applicant's identity data.
+      log.warn("Didit webhook signature validation failed: {} (body {} bytes)",
+          e.getMessage(), rawBody.length);
       return error(401, "Invalid Didit webhook signature.");
     }
 
@@ -77,7 +83,8 @@ public class DiditWebhookController {
 
     DiditWebhookService.WebhookPayload payload = verification.payload();
     String webhookType = normalizeWebhookType(payload.get("webhook_type"));
-    String idempotencyKey = buildIdempotencyKey(payload);
+    boolean fullySigned = !"simple".equals(verification.method());
+    String idempotencyKey = buildIdempotencyKey(payload, fullySigned);
 
     if (idempotencyKey == null || idempotencyKey.isBlank()) {
       return error(400, "Didit webhook payload did not contain an idempotency key.");
@@ -101,7 +108,7 @@ public class DiditWebhookController {
 
     SupabaseClient.RestInsertResult insertResult = supabase.insertWebhookEvent(logRecord);
     if (!insertResult.isSuccess()) {
-      if (insertResult.isConflict() || insertResult.body().contains("23505") || insertResult.body().contains("duplicate")) {
+      if (insertResult.isUniqueViolation()) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("received", true);
         body.put("duplicate", true);
@@ -117,14 +124,14 @@ public class DiditWebhookController {
     String processingError = null;
     try {
       if (SESSION_WEBHOOK_TYPES.contains(webhookType)) {
-        boolean trustDecision = !"simple".equals(verification.method());
-        var result = markVerificationFromWebhook(payload, headers.get("x-timestamp"), trustDecision);
+        var result = markVerificationFromWebhook(payload, headers.get("x-timestamp"), fullySigned);
         processingStatus = result != null ? "processed" : "ignored";
       } else if (ACCEPTED_WEBHOOK_TYPES.contains(webhookType)) {
         processingStatus = "processed";
       }
     } catch (Exception e) {
       processingStatus = "failed";
+      log.error("Didit webhook processing failed for {}", idempotencyKey, e);
       processingError = e.getMessage() != null ? e.getMessage() : "Unhandled Didit webhook error.";
     }
 
@@ -151,8 +158,8 @@ public class DiditWebhookController {
 
     String sessionId = sessionIdFromPayload(payload);
     if (sessionId == null) return null;
-    String userId = resolveSellerUserId(payload, sessionId);
-    if (userId == null) return null;
+    String userId = resolveSellerUserId(payload, sessionId, trustDecisionBody);
+    if (userId == null || !SupabaseClient.isUuid(userId)) return null;
 
     Object sessionNumberRaw = payload.get("session_number");
     Integer sessionNumber = null;
@@ -172,13 +179,22 @@ public class DiditWebhookController {
         null, null, null));
   }
 
-  private String resolveSellerUserId(DiditWebhookService.WebhookPayload payload, String sessionId) {
-    String direct = textValue(payload.get("vendor_data"));
-    if (direct != null) return direct;
-    Object metadata = payload.get("metadata");
-    if (metadata instanceof Map<?, ?> map) {
-      String fromMeta = textValue(map.get("user_id"));
-      if (fromMeta != null) return fromMeta;
+  /**
+   * Whose verification this webhook updates. {@code vendor_data} / {@code metadata.user_id} are
+   * only trusted when the whole body is signed (v2 or raw signature); the "simple" signature covers
+   * just timestamp, session id, status and type, so then the user comes from our own database by
+   * session id. Database errors propagate (the event is recorded as failed, not ignored).
+   */
+  private String resolveSellerUserId(
+      DiditWebhookService.WebhookPayload payload, String sessionId, boolean fullySigned) {
+    if (fullySigned) {
+      String direct = textValue(payload.get("vendor_data"));
+      if (direct != null) return direct;
+      Object metadata = payload.get("metadata");
+      if (metadata instanceof Map<?, ?> map) {
+        String fromMeta = textValue(map.get("user_id"));
+        if (fromMeta != null) return fromMeta;
+      }
     }
     var row = supabase.selectSellerVerificationBySessionId(sessionId);
     if (row != null) {
@@ -193,7 +209,24 @@ public class DiditWebhookController {
     return sid != null ? sid : textValue(payload.get("business_session_id"));
   }
 
-  private static String buildIdempotencyKey(DiditWebhookService.WebhookPayload payload) {
+  /**
+   * With a fully signed body the Didit {@code event_id} is used. With only the "simple" signature
+   * {@code event_id} is not signed, so the key is built from signed fields only (timestamp, session
+   * id, status, type); a replayed event with a changed {@code event_id} is then a duplicate.
+   */
+  private static String buildIdempotencyKey(
+      DiditWebhookService.WebhookPayload payload, boolean fullySigned) {
+    if (!fullySigned) {
+      String sid = sessionIdFromPayload(payload);
+      if (sid == null) return null;
+      Object ts = payload.get("timestamp");
+      return String.join(":",
+          "simple",
+          ts == null ? "" : String.valueOf(timestampSeconds(ts)),
+          sid,
+          textValue(payload.get("status")) == null ? "" : textValue(payload.get("status")),
+          normalizeWebhookType(payload.get("webhook_type")));
+    }
     String eventId = textValue(payload.get("event_id"));
     if (eventId != null) return eventId;
     String resourceId = sessionIdFromPayload(payload);
@@ -223,14 +256,19 @@ public class DiditWebhookController {
   private static String timestampToIso(Object payloadTimestamp, String headerTimestamp) {
     Long seconds = timestampSeconds(payloadTimestamp);
     if (seconds == null) seconds = timestampSeconds(headerTimestamp);
-    if (seconds != null) return Instant.ofEpochSecond(seconds).toString();
+    // Like the TypeScript: a missing or 0 timestamp means "now".
+    if (seconds != null && seconds != 0) return Instant.ofEpochSecond(seconds).toString();
     return Instant.now().toString();
   }
 
-  private static Long timestampSeconds(Object value) {
+  /** Like JavaScript {@code parseInt}: leading integer digits ("1700000000.5" -> 1700000000). */
+  static Long timestampSeconds(Object value) {
     if (value instanceof Number n) return n.longValue();
     if (value instanceof String s) {
-      try { return Long.parseLong(s.trim()); } catch (NumberFormatException ignored) {}
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(-?\\d+)").matcher(s);
+      if (m.find()) {
+        try { return Long.parseLong(m.group(1)); } catch (NumberFormatException ignored) {}
+      }
     }
     return null;
   }
@@ -240,7 +278,7 @@ public class DiditWebhookController {
     for (Map.Entry<String, String> e : headers.entrySet()) {
       String lower = e.getKey().toLowerCase(java.util.Locale.ROOT);
       if (lower.startsWith("x-signature") || lower.equals("x-timestamp") || lower.equals("content-type") || lower.equals("user-agent")) {
-        out.put(e.getKey(), e.getValue());
+        out.put(lower, e.getValue());
       }
     }
     return out;
