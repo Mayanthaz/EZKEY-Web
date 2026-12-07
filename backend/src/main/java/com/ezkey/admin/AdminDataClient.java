@@ -10,6 +10,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -124,6 +130,48 @@ public class AdminDataClient {
         .header("Prefer", "return=minimal")
         .POST(HttpRequest.BodyPublishers.ofString(toJson(body)))
         .build());
+  }
+
+  /**
+   * Looks up login emails for the given user ids from Supabase Auth (they are not stored in
+   * profiles). Requests run in parallel; ids that fail or have no email are left out of the map.
+   */
+  public Map<String, String> emailsFor(Collection<String> userIds) {
+    Map<String, String> out = new HashMap<>();
+    if (userIds.isEmpty() || !props.hasAdminClient()) {
+      return out;
+    }
+    String key = props.getSupabase().getServiceRoleKey();
+    String base = props.getSupabase().getUrl() + "/auth/v1/admin/users/";
+    Map<String, CompletableFuture<HttpResponse<String>>> pending = new LinkedHashMap<>();
+    for (String id : userIds) {
+      HttpRequest req = HttpRequest.newBuilder()
+          .uri(URI.create(base + enc(id)))
+          .header("apikey", key)
+          .header("Authorization", "Bearer " + key)
+          .timeout(Duration.ofSeconds(10))
+          .GET()
+          .build();
+      pending.put(id, http.sendAsync(req, HttpResponse.BodyHandlers.ofString()));
+    }
+    pending.forEach((id, future) -> {
+      try {
+        HttpResponse<String> res = future.get(12, TimeUnit.SECONDS);
+        if (res.statusCode() < 300) {
+          String email = mapper.readTree(res.body()).path("email").asText("");
+          if (!email.isBlank()) {
+            out.put(id, email);
+          }
+        } else {
+          log.warn("Auth admin lookup for {} -> {}", id, res.statusCode());
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } catch (Exception e) {
+        log.warn("Auth admin lookup for {} failed: {}", id, e.toString());
+      }
+    });
+    return out;
   }
 
   private String toJson(Object body) {

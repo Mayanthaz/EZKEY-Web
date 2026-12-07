@@ -11,9 +11,16 @@ import { toast } from "sonner";
 interface ProductActionsProps {
   listingSlug: string;
   stockCount: number;
+  listingId?: string;
+  sellerId?: string;
 }
 
-export default function ProductActions({ listingSlug, stockCount }: ProductActionsProps) {
+export default function ProductActions({
+  listingSlug,
+  stockCount,
+  listingId,
+  sellerId,
+}: ProductActionsProps) {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -89,7 +96,17 @@ export default function ProductActions({ listingSlug, stockCount }: ProductActio
       redirectToLogin("contact the seller");
       return;
     }
-    router.push("/dashboard/buyer/messages");
+    if (sellerId && sellerId === user.id) {
+      toast.info("This is your own listing");
+      return;
+    }
+    if (sellerId) {
+      const params = new URLSearchParams({ sellerId });
+      if (listingId) params.set("listingId", listingId);
+      router.push(`/chat?${params.toString()}`);
+      return;
+    }
+    router.push("/chat");
   };
 
   const handleShare = async () => {

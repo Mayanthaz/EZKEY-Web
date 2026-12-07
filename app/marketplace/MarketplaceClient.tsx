@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -14,10 +14,7 @@ import {
   Grid3X3,
   LayoutList,
 } from "lucide-react";
-import {
-  MOCK_CATEGORIES,
-  PLATFORM_LABELS,
-} from "@/lib/constants";
+import { MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
 import type { MarketListing } from "@/lib/listings";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { Button } from "@/components/ui/button";
@@ -37,59 +34,74 @@ import { cn } from "@/lib/utils";
 type SortOption = "popular" | "price_asc" | "price_desc" | "newest";
 type ViewMode = "grid" | "list";
 
-interface MarketplaceClientProps {
-  listings?: MarketListing[];
+type Props = {
+  listings: MarketListing[];
   initialQuery?: string;
   initialCategory?: string | null;
   initialPlatform?: string | null;
-}
+};
+
+const platformLabel = (platform: string) =>
+  (PLATFORM_LABELS as Record<string, string>)[platform] || platform;
 
 export default function MarketplaceClient({
-  listings = [],
-  initialQuery,
-  initialCategory,
-  initialPlatform,
-}: MarketplaceClientProps) {
-  const searchParams = useSearchParams();
-  const urlQuery = searchParams.get("q") ?? initialQuery ?? "";
-  const urlCategory = searchParams.get("category") ?? initialCategory ?? null;
-  const urlPlatform = searchParams.get("platform") ?? initialPlatform ?? null;
+  listings,
+  initialQuery = "",
+  initialCategory = null,
+  initialPlatform = null,
+}: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
 
-  const [searchQuery, setSearchQuery] = useState(urlQuery);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(urlCategory);
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(urlPlatform);
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
+  // Highest price in the catalogue (at least 2000) so expensive listings are not hidden.
+  const maxPrice = useMemo(
+    () => Math.ceil(Math.max(2000, ...listings.map((l) => l.price))),
+    [listings]
+  );
+
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(initialCategory);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(initialPlatform);
+  const [priceRange, setPriceRange] = useState<[number, number]>(() => [0, maxPrice]);
   const [sortBy, setSortBy] = useState<SortOption>("popular");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [showFilters, setShowFilters] = useState(false);
 
+  // When the navbar search navigates here with a new ?q=, update the box.
   useEffect(() => {
-    setSearchQuery(urlQuery);
-  }, [urlQuery]);
+    setSearchQuery(initialQuery);
+  }, [initialQuery]);
 
+  // Keep search + filters in the URL (shareable / bookmarkable), debounced.
   useEffect(() => {
-    setSelectedCategory(urlCategory);
-  }, [urlCategory]);
-
-  useEffect(() => {
-    setSelectedPlatform(urlPlatform);
-  }, [urlPlatform]);
+    const t = setTimeout(() => {
+      const params = new URLSearchParams();
+      const q = searchQuery.trim();
+      if (q) params.set("q", q);
+      if (selectedCategory) params.set("category", selectedCategory);
+      if (selectedPlatform) params.set("platform", selectedPlatform);
+      const qs = params.toString();
+      const next = qs ? `${pathname}?${qs}` : pathname;
+      if (next !== `${window.location.pathname}${window.location.search}`) {
+        router.replace(next, { scroll: false });
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchQuery, selectedCategory, selectedPlatform, pathname, router]);
 
   const filteredListings = useMemo(() => {
     let results = [...listings];
 
     const q = searchQuery.trim().toLowerCase();
     if (q) {
-      results = results.filter((l) => {
-        const platformLabel = (PLATFORM_LABELS[l.platform] || l.platform).toLowerCase();
-        return (
+      results = results.filter(
+        (l) =>
           l.title.toLowerCase().includes(q) ||
           l.category_name.toLowerCase().includes(q) ||
           l.seller_name.toLowerCase().includes(q) ||
-          platformLabel.includes(q) ||
+          platformLabel(l.platform).toLowerCase().includes(q) ||
           l.tags.some((t) => t.toLowerCase().includes(q))
-        );
-      });
+      );
     }
 
     if (selectedCategory) {
@@ -116,9 +128,7 @@ export default function MarketplaceClient({
         break;
       case "newest":
         results.sort((a, b) =>
-          a.created_at && b.created_at
-            ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-            : b.id.localeCompare(a.id)
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
         break;
     }
@@ -135,12 +145,16 @@ export default function MarketplaceClient({
     setSearchQuery("");
     setSelectedCategory(null);
     setSelectedPlatform(null);
-    setPriceRange([0, 2000]);
+    setPriceRange([0, maxPrice]);
     setSortBy("popular");
   };
 
   const hasActiveFilters =
-    searchQuery || selectedCategory || selectedPlatform || priceRange[0] > 0 || priceRange[1] < 2000;
+    !!searchQuery.trim() ||
+    !!selectedCategory ||
+    !!selectedPlatform ||
+    priceRange[0] > 0 ||
+    priceRange[1] < maxPrice;
 
   return (
     <div className="pt-24 pb-16 bg-cyber-dark min-h-screen">
@@ -161,17 +175,20 @@ export default function MarketplaceClient({
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <Input
-              type="text"
+              type="search"
               placeholder="Search listings..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search listings"
               className="pl-11 bg-white/[0.03] border-white/10 focus:border-neon-purple/60 focus-visible:ring-neon-purple/20 text-foreground placeholder:text-muted-foreground/50 h-11"
             />
             {searchQuery && (
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
                 className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
               >
                 <X className="w-3.5 h-3.5" />
@@ -317,7 +334,7 @@ export default function MarketplaceClient({
                             : "text-muted-foreground hover:text-foreground hover:bg-white/5"
                         )}
                       >
-                        {PLATFORM_LABELS[platform] || platform}
+                        {platformLabel(platform)}
                       </Button>
                     ))}
                   </div>
@@ -333,9 +350,10 @@ export default function MarketplaceClient({
                   <div className="flex items-center gap-2">
                     <Input
                       type="number"
+                      min={0}
                       value={priceRange[0]}
                       onChange={(e) =>
-                        setPriceRange([Number(e.target.value), priceRange[1]])
+                        setPriceRange([Number(e.target.value) || 0, priceRange[1]])
                       }
                       className="bg-white/[0.03] border-white/10 focus:border-neon-purple/60 focus-visible:ring-neon-purple/20 text-foreground text-sm h-9"
                       placeholder="Min"
@@ -343,9 +361,13 @@ export default function MarketplaceClient({
                     <span className="text-muted-foreground text-xs shrink-0">—</span>
                     <Input
                       type="number"
+                      min={0}
                       value={priceRange[1]}
                       onChange={(e) =>
-                        setPriceRange([priceRange[0], Number(e.target.value)])
+                        setPriceRange([
+                          priceRange[0],
+                          e.target.value === "" ? maxPrice : Number(e.target.value),
+                        ])
                       }
                       className="bg-white/[0.03] border-white/10 focus:border-neon-purple/60 focus-visible:ring-neon-purple/20 text-foreground text-sm h-9"
                       placeholder="Max"
@@ -365,6 +387,14 @@ export default function MarketplaceClient({
                   {filteredListings.length}
                 </span>{" "}
                 {filteredListings.length === 1 ? "result" : "results"} found
+                {searchQuery.trim() && (
+                  <>
+                    {" "}for{" "}
+                    <span className="text-foreground font-medium">
+                      &ldquo;{searchQuery.trim()}&rdquo;
+                    </span>
+                  </>
+                )}
               </p>
               {hasActiveFilters && (
                 <Button
@@ -386,15 +416,19 @@ export default function MarketplaceClient({
                   No listings found
                 </h3>
                 <p className="text-sm text-muted-foreground mb-6">
-                  Try adjusting your search or filters
+                  {listings.length === 0
+                    ? "There are no active listings yet. Check back soon."
+                    : "Try adjusting your search or filters"}
                 </p>
-                <Button
-                  variant="outline"
-                  onClick={clearFilters}
-                  className="btn-ghost-neon border-white/10"
-                >
-                  Clear All Filters
-                </Button>
+                {hasActiveFilters && (
+                  <Button
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="btn-ghost-neon border-white/10"
+                  >
+                    Clear All Filters
+                  </Button>
+                )}
               </div>
             ) : (
               <div
@@ -419,7 +453,7 @@ export default function MarketplaceClient({
                           className="group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-cyber-dark/80 via-transparent to-transparent pointer-events-none" />
-                        {listing.original_price && (
+                        {listing.original_price && listing.original_price > listing.price && (
                           <Badge className="absolute top-3 left-3 bg-neon-green/90 text-black text-xs font-bold hover:bg-neon-green/90">
                             -{Math.round((1 - listing.price / listing.original_price) * 100)}%
                           </Badge>
@@ -428,7 +462,7 @@ export default function MarketplaceClient({
                           variant="outline"
                           className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-xs border-white/10 text-foreground"
                         >
-                          {PLATFORM_LABELS[listing.platform] || listing.platform}
+                          {platformLabel(listing.platform)}
                         </Badge>
                         {listing.delivery_type === "instant" && (
                           <Badge
@@ -464,7 +498,7 @@ export default function MarketplaceClient({
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
-                              {listing.seller_name[0]}
+                              {listing.seller_name.charAt(0).toUpperCase() || "S"}
                             </div>
                             <span className="text-xs text-muted-foreground">
                               {listing.seller_name}
@@ -474,7 +508,7 @@ export default function MarketplaceClient({
                           <div className="flex items-center gap-1">
                             <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
                             <span className="text-xs text-muted-foreground">
-                              {listing.seller_rating}
+                              {listing.seller_rating.toFixed(1)}
                             </span>
                           </div>
                         </div>
@@ -486,7 +520,7 @@ export default function MarketplaceClient({
                             <span className="font-display text-lg font-bold text-neon-green">
                               ${listing.price.toFixed(2)}
                             </span>
-                            {listing.original_price && (
+                            {listing.original_price && listing.original_price > listing.price && (
                               <span className="ml-2 text-xs text-muted-foreground line-through">
                                 ${listing.original_price.toFixed(2)}
                               </span>
@@ -512,7 +546,7 @@ export default function MarketplaceClient({
                           className="group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-cyber-dark/80 via-transparent to-transparent pointer-events-none" />
-                        {listing.original_price && (
+                        {listing.original_price && listing.original_price > listing.price && (
                           <Badge className="absolute top-2 left-2 bg-neon-green/90 text-black text-[10px] font-bold hover:bg-neon-green/90">
                             -{Math.round((1 - listing.price / listing.original_price) * 100)}%
                           </Badge>
@@ -529,7 +563,7 @@ export default function MarketplaceClient({
                               variant="outline"
                               className="text-[10px] border-white/10 bg-transparent text-muted-foreground py-0"
                             >
-                              {PLATFORM_LABELS[listing.platform]}
+                              {platformLabel(listing.platform)}
                             </Badge>
                           </div>
                           <h3 className="font-semibold mb-2 group-hover:text-neon-purple transition-colors">
@@ -538,7 +572,7 @@ export default function MarketplaceClient({
                           <div className="flex items-center gap-3 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-                              {listing.seller_rating}
+                              {listing.seller_rating.toFixed(1)}
                             </span>
                             <span>{listing.sold_count.toLocaleString()} sold</span>
                             {listing.delivery_type === "instant" && (
@@ -555,7 +589,7 @@ export default function MarketplaceClient({
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-center gap-2">
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
-                              {listing.seller_name[0]}
+                              {listing.seller_name.charAt(0).toUpperCase() || "S"}
                             </div>
                             <span className="text-xs text-muted-foreground">
                               {listing.seller_name}
@@ -566,7 +600,7 @@ export default function MarketplaceClient({
                             <span className="font-display text-xl font-bold text-neon-green">
                               ${listing.price.toFixed(2)}
                             </span>
-                            {listing.original_price && (
+                            {listing.original_price && listing.original_price > listing.price && (
                               <span className="ml-2 text-xs text-muted-foreground line-through">
                                 ${listing.original_price.toFixed(2)}
                               </span>

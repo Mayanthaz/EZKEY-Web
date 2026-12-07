@@ -22,6 +22,7 @@ type UserRow = {
   id: string;
   username: string;
   display_name: string | null;
+  email: string | null;
   role: "buyer" | "seller" | "admin";
   balance: number;
   is_verified: boolean;
@@ -86,6 +87,9 @@ export default function AdminUsersPage() {
                     <td className={tdClass}>
                       <p className="font-medium">{u.display_name || u.username}</p>
                       <p className="text-xs text-muted-foreground">@{u.username}{isSelf && " (you)"}</p>
+                      <p className="text-xs text-muted-foreground/80 break-all">
+                        {u.email ?? "No email"}
+                      </p>
                     </td>
                     <td className={tdClass}>
                       <div className="flex items-center gap-2">

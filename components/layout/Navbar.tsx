@@ -20,6 +20,7 @@ import {
 import { NAV_LINKS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
+import { useSellerAccess } from "@/lib/use-seller-access";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -49,6 +50,13 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const router = useRouter();
+  const isSeller = useSellerAccess();
+  // Approved sellers see a link to their dashboard instead of "Become a Seller".
+  const navLinks = NAV_LINKS.map((link) =>
+    isSeller && link.href === "/become-a-seller"
+      ? { label: "Seller Dashboard", href: "/dashboard/seller" }
+      : link
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +130,7 @@ export default function Navbar() {
 
           {/* Desktop Nav Links */}
           <div className="hidden lg:flex items-center gap-1">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -336,7 +344,7 @@ export default function Navbar() {
                 </form>
 
                 <nav className="px-4 py-4 space-y-1">
-                  {NAV_LINKS.map((link) => (
+                  {navLinks.map((link) => (
                     <Link
                       key={link.href}
                       href={link.href}
