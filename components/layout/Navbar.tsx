@@ -46,8 +46,16 @@ import { toast } from "sonner";
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const router = useRouter();
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    setMobileMenuOpen(false);
+    router.push(q ? `/marketplace?q=${encodeURIComponent(q)}` : "/marketplace");
+  };
 
   const supabase = useMemo(() => (hasEnvVars ? createClient() : null), []);
 
@@ -129,30 +137,33 @@ export default function Navbar() {
           </div>
 
           {/* Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-md mx-6">
+          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-md mx-6">
             <div className="relative w-full group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground
                                group-focus-within:text-neon-purple transition-colors duration-300 pointer-events-none" />
               <input
-                type="text"
+                type="search"
                 placeholder="Search apps, vouchers, keys..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 bg-white/[0.04] border border-white/[0.08] rounded-xl
+                aria-label="Search marketplace"
+                className="w-full pl-11 pr-9 py-3 bg-white/[0.04] border border-white/[0.08] rounded-xl
                          text-base text-foreground placeholder:text-muted-foreground/50
                          focus:outline-none focus:border-neon-purple/50 focus:ring-1 focus:ring-neon-purple/20
                          focus:bg-white/[0.06] transition-all duration-300"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
                   className="absolute right-3 top-1/2 -translate-y-1/2"
                 >
                   <X className="w-4 h-4 text-muted-foreground hover:text-foreground" />
                 </button>
               )}
             </div>
-          </div>
+          </form>
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5">
@@ -284,7 +295,7 @@ export default function Navbar() {
             )}
 
             {/* Mobile Menu via Sheet */}
-            <Sheet>
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button
                   variant="ghost"
@@ -308,18 +319,21 @@ export default function Navbar() {
                   </SheetTitle>
                 </SheetHeader>
 
-                <div className="px-4 py-3 border-b border-white/[0.06]">
+                <form onSubmit={handleSearch} className="px-4 py-3 border-b border-white/[0.06]">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                     <input
-                      type="text"
+                      type="search"
                       placeholder="Search..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Search marketplace"
                       className="w-full pl-10 pr-4 py-2.5 bg-cyber-card/60 border border-white/[0.08] rounded-xl
                                text-base text-foreground placeholder:text-muted-foreground/50
                                focus:outline-none focus:border-neon-purple/50"
                     />
                   </div>
-                </div>
+                </form>
 
                 <nav className="px-4 py-4 space-y-1">
                   {NAV_LINKS.map((link) => (

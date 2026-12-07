@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   Gamepad2,
@@ -14,6 +15,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { MOCK_LISTINGS, PLATFORM_LABELS } from "@/lib/constants";
+import { getListingBySlug } from "@/lib/listings";
 import ProductActions from "@/components/marketplace/ProductActions";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
@@ -40,13 +42,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function ListingPage({
+async function ListingContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const listing = MOCK_LISTINGS.find((l) => l.slug === slug);
+  const listing =
+    (await getListingBySlug(slug)) ?? MOCK_LISTINGS.find((l) => l.slug === slug);
 
   if (!listing) {
     return (
@@ -415,5 +418,17 @@ export default async function ListingPage({
         )}
       </div>
     </div>
+  );
+}
+
+export default function ListingPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="pt-32 pb-20 bg-cyber-dark min-h-screen" />}>
+      <ListingContent params={params} />
+    </Suspense>
   );
 }

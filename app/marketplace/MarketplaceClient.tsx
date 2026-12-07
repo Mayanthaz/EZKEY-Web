@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -14,10 +15,10 @@ import {
   LayoutList,
 } from "lucide-react";
 import {
-  MOCK_LISTINGS,
   MOCK_CATEGORIES,
   PLATFORM_LABELS,
 } from "@/lib/constants";
+import type { MarketListing } from "@/lib/listings";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,25 +37,59 @@ import { cn } from "@/lib/utils";
 type SortOption = "popular" | "price_asc" | "price_desc" | "newest";
 type ViewMode = "grid" | "list";
 
-export default function MarketplaceClient() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
+interface MarketplaceClientProps {
+  listings?: MarketListing[];
+  initialQuery?: string;
+  initialCategory?: string | null;
+  initialPlatform?: string | null;
+}
+
+export default function MarketplaceClient({
+  listings = [],
+  initialQuery,
+  initialCategory,
+  initialPlatform,
+}: MarketplaceClientProps) {
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? initialQuery ?? "";
+  const urlCategory = searchParams.get("category") ?? initialCategory ?? null;
+  const urlPlatform = searchParams.get("platform") ?? initialPlatform ?? null;
+
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(urlCategory);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(urlPlatform);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 2000]);
   const [sortBy, setSortBy] = useState<SortOption>("popular");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [showFilters, setShowFilters] = useState(false);
 
-  const filteredListings = useMemo(() => {
-    let results = [...MOCK_LISTINGS];
+  useEffect(() => {
+    setSearchQuery(urlQuery);
+  }, [urlQuery]);
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      results = results.filter(
-        (l) =>
+  useEffect(() => {
+    setSelectedCategory(urlCategory);
+  }, [urlCategory]);
+
+  useEffect(() => {
+    setSelectedPlatform(urlPlatform);
+  }, [urlPlatform]);
+
+  const filteredListings = useMemo(() => {
+    let results = [...listings];
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      results = results.filter((l) => {
+        const platformLabel = (PLATFORM_LABELS[l.platform] || l.platform).toLowerCase();
+        return (
           l.title.toLowerCase().includes(q) ||
+          l.category_name.toLowerCase().includes(q) ||
+          l.seller_name.toLowerCase().includes(q) ||
+          platformLabel.includes(q) ||
           l.tags.some((t) => t.toLowerCase().includes(q))
-      );
+        );
+      });
     }
 
     if (selectedCategory) {
@@ -80,14 +115,21 @@ export default function MarketplaceClient() {
         results.sort((a, b) => b.sold_count - a.sold_count);
         break;
       case "newest":
-        results.sort((a, b) => b.id.localeCompare(a.id));
+        results.sort((a, b) =>
+          a.created_at && b.created_at
+            ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            : b.id.localeCompare(a.id)
+        );
         break;
     }
 
     return results;
-  }, [searchQuery, selectedCategory, selectedPlatform, priceRange, sortBy]);
+  }, [listings, searchQuery, selectedCategory, selectedPlatform, priceRange, sortBy]);
 
-  const platforms = Array.from(new Set(MOCK_LISTINGS.map((l) => l.platform)));
+  const platforms = useMemo(
+    () => Array.from(new Set(listings.map((l) => l.platform))),
+    [listings]
+  );
 
   const clearFilters = () => {
     setSearchQuery("");
@@ -201,10 +243,10 @@ export default function MarketplaceClient() {
           </div>
         </div>
 
-        <div className="flex gap-6">
+        <div className="flex flex-col lg:flex-row gap-6">
           {/* Filters Sidebar */}
           {showFilters && (
-            <div className="hidden lg:block w-64 shrink-0">
+            <div className="w-full lg:w-64 shrink-0">
               <div className="glass-card p-5 sticky top-24 space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-sm font-semibold">Filters</h3>
