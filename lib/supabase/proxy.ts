@@ -2,11 +2,16 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasEnvVars } from "../utils";
 
+// Pages anyone can browse without signing in (the section and everything under it).
+const PUBLIC_SECTIONS = ["/auth", "/marketplace", "/categories"];
+
 function isPublicPath(pathname: string) {
   return (
     pathname === "/" ||
-    pathname.startsWith("/auth") ||
-    pathname === "/api/webhooks/didit"
+    pathname === "/api/webhooks/didit" ||
+    PUBLIC_SECTIONS.some(
+      (section) => pathname === section || pathname.startsWith(`${section}/`)
+    )
   );
 }
 
