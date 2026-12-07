@@ -32,6 +32,7 @@ const sellerLinks = [
   { href: "/dashboard/seller", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/seller/listings", label: "My Listings", icon: ShoppingBag },
   { href: "/dashboard/seller/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/dashboard/seller/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/seller/payouts", label: "Payouts", icon: Wallet },
   { href: "/dashboard/seller/settings", label: "Store Settings", icon: Settings },
 ];

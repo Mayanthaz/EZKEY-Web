@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useSellerAccess } from "@/lib/use-seller-access";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -73,6 +74,9 @@ type RecentPurchase = {
 const recentPurchases: RecentPurchase[] = [];
 
 export default function BuyerDashboard() {
+  const isSeller = useSellerAccess();
+  const sellerHref = isSeller ? "/dashboard/seller" : "/become-a-seller";
+
   return (
     <div className="space-y-8">
       {/* Welcome Header */}
@@ -101,13 +105,13 @@ export default function BuyerDashboard() {
               Browse Games
             </Button>
           </Link>
-          <Link href="/become-a-seller">
+          <Link href={sellerHref}>
             <Button
               variant="outline"
               className="text-xs h-9 border-cyber-border hover:border-white/20"
             >
               <Store className="w-3.5 h-3.5 mr-1.5 text-neon-purple" />
-              Become a Seller
+              {isSeller ? "Seller Dashboard" : "Become a Seller"}
             </Button>
           </Link>
         </div>
@@ -256,15 +260,17 @@ export default function BuyerDashboard() {
         </Link>
 
         <Link
-          href="/become-a-seller"
+          href={sellerHref}
           className="glass-card p-5 group hover:border-neon-blue/40 transition-all block space-y-2"
         >
           <div className="w-9 h-9 rounded-xl bg-neon-blue/10 border border-neon-blue/20 flex items-center justify-center text-neon-blue">
             <Store className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-bold text-foreground">Open a Seller Store</h3>
+          <h3 className="text-sm font-bold text-foreground">{isSeller ? "Go to Your Seller Store" : "Open a Seller Store"}</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Apply to list your own digital inventory and automate key delivery.
+            {isSeller
+              ? "Manage your listings, key vault, orders and payouts."
+              : "Apply to list your own digital inventory and automate key delivery."}
           </p>
         </Link>
       </div>
