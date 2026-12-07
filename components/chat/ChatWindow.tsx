@@ -453,20 +453,50 @@ export default function ChatWindow({
           );
         },
       )
-      .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState();
-        setOnlineUsers(new Set(Object.keys(state)));
-      })
-      .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") {
-          await channel.track({ user_id: currentUserId });
-        }
-      });
+      .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [currentUserId, markConversationRead, scrollToBottom, supabase]);
+
+  // Presence: every chat user joins ONE shared channel, so they can see each other.
+  // (Presence is per channel; tracking on a per-user channel means nobody else ever sees you.)
+  useEffect(() => {
+    if (!supabase || !currentUserId) return;
+
+    const presence = supabase.channel("ezkey-chat-presence", {
+      config: { presence: { key: currentUserId } },
+    });
+
+    const syncOnline = () => {
+      setOnlineUsers(new Set(Object.keys(presence.presenceState())));
+    };
+
+    presence
+      .on("presence", { event: "sync" }, syncOnline)
+      .on("presence", { event: "join" }, syncOnline)
+      .on("presence", { event: "leave" }, syncOnline)
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await presence.track({ user_id: currentUserId, online_at: new Date().toISOString() });
+        }
+      });
+
+    // Re-announce when the tab becomes visible again (browsers may drop the socket in background tabs).
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void presence.track({ user_id: currentUserId, online_at: new Date().toISOString() });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      void presence.untrack();
+      void supabase.removeChannel(presence);
+    };
+  }, [currentUserId, supabase]);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === selectedChat) ?? null,
