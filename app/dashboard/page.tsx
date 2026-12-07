@@ -11,6 +11,16 @@ export default async function DashboardPage() {
     redirect("/auth/login");
   }
 
-  // Default redirect to buyer dashboard
-  redirect("/dashboard/buyer");
+  // Sellers (and admins) land on the seller dashboard; everyone else on the buyer one.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  redirect(
+    profile?.role === "seller" || profile?.role === "admin"
+      ? "/dashboard/seller"
+      : "/dashboard/buyer"
+  );
 }
