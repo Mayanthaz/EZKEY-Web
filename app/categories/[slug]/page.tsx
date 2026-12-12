@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Gamepad2, Zap, Star, BadgeCheck } from "lucide-react";
 import { MOCK_LISTINGS, MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
 export function generateStaticParams() {
@@ -70,7 +71,7 @@ export default async function CategoryPage({
         {/* Header */}
         <div className="glass-card p-8 mb-8">
           <div className="flex items-center gap-4">
-            <span className="text-5xl">{category.icon}</span>
+            <CategoryIcon slug={category.slug} size={48} className="shrink-0" />
             <div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold">{category.name}</h1>
               <p className="text-muted-foreground mt-1">{category.description}</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import {
   Zap,
   Shield,
@@ -140,8 +141,8 @@ export default function HomePage() {
                 className="glass-card p-5 text-center group transition-all duration-500 hover:-translate-y-1"
                 style={{ animationDelay: `${i * 0.1}s` }}
               >
-                <div className="text-4xl mb-3 transition-transform duration-500 group-hover:scale-110">
-                  {cat.icon}
+                <div className="mb-3 flex justify-center transition-transform duration-500 group-hover:scale-110">
+                  <CategoryIcon slug={cat.slug} size={36} />
                 </div>
                 <h3 className="text-sm font-semibold mb-1 group-hover:text-neon-purple transition-colors">
                   {cat.name}
