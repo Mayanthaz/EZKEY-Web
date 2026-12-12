@@ -1,0 +1,44 @@
+$kind: http-request
+name: Start KYC session -> 200
+url: "{{baseUrl}}/api/kyc/didit/session"
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: "{{authCookie}}"
+body:
+  type: text
+  content: |-
+    {
+      "legalName": "Test Seller",
+      "email": "seller@example.com",
+      "phone": "+94 77 123 4567",
+      "country": "Sri Lanka",
+      "dateOfBirth": "1998-05-10",
+      "documentType": "national_id",
+      "storeName": "Test Key Store",
+      "sellerType": "individual",
+      "productCategories": ["Digital keys", "Vouchers"],
+      "deliveryPlan": "Instant delivery from the key vault.",
+      "residentialAddress": "1 Test Road, Colombo",
+      "payoutMethod": "bank_transfer",
+      "payoutCountry": "Sri Lanka",
+      "accountHolderName": "Test Seller",
+      "sellerRulesAccepted": true,
+      "kycConsent": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Returns a sessionId', () => pm.expect(body.sessionId).to.be.a('string').and.not.empty);
+      pm.test('Mode is didit or inbuilt', () => pm.expect(body.mode).to.be.oneOf(['didit', 'inbuilt']));
+      pm.test('Has an application status', () => pm.expect(body.applicationStatus).to.exist);
+      if (body.mode === 'didit') {
+        pm.test('Didit mode returns a verification url', () => pm.expect(body.url).to.match(/^https?:\/\//));
+      } else {
+        console.log('Didit was not reachable, the app used the inbuilt fallback:', body.diditError);
+      }
+      pm.collectionVariables.set('sessionId', body.sessionId);
+    language: text/javascript
+order: 1000

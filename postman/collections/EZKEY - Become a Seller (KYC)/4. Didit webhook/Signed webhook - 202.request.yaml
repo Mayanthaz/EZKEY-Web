@@ -1,0 +1,36 @@
+$kind: http-request
+name: Signed webhook -> 202
+url: "{{baseUrl}}/api/webhooks/didit"
+method: POST
+headers:
+  Content-Type: application/json
+  x-timestamp: "{{ts}}"
+  x-signature: "{{sig}}"
+body:
+  type: text
+  content: "{{webhookBody}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const ts = Math.floor(Date.now() / 1000).toString();
+      const eventId = 'postman-' + Date.now();
+      pm.variables.set('ts', ts);
+      pm.collectionVariables.set('lastEventId', eventId);
+      const body = JSON.stringify({
+        event_id: eventId,
+        webhook_type: 'status.updated',
+        session_id: pm.collectionVariables.get('sessionId'),
+        status: 'In Review',
+        timestamp: Number(ts)
+      });
+      pm.variables.set('webhookBody', body);
+      pm.variables.set('sig', CryptoJS.HmacSHA256(body, pm.collectionVariables.get('webhookSecret')).toString(CryptoJS.enc.Hex));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 202', () => pm.response.to.have.status(202));
+      const body = pm.response.json();
+      pm.test('Signature accepted as raw', () => pm.expect(body.signature).to.eql('raw'));
+      pm.test('Event processed', () => pm.expect(body.processingStatus).to.eql('processed'));
+    language: text/javascript
+order: 3000

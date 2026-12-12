@@ -5,11 +5,14 @@ import static com.ezkey.admin.AdminDataClient.enc;
 import com.ezkey.didit.DiditService;
 import com.ezkey.seller.auth.SellerAuthService;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -143,7 +146,24 @@ public class AdminApiController {
       query.append("&role=eq.").append(requireIn(role, ROLES, "role"));
     }
     appendSearch(query, q, "username", "display_name");
-    return paged("profiles", query.toString(), page, pageSize);
+    Map<String, Object> out = paged("profiles", query.toString(), page, pageSize);
+
+    // Emails live in Supabase Auth, not profiles: attach them to this page's rows.
+    JsonNode rows = (JsonNode) out.get("rows");
+    List<String> ids = new ArrayList<>();
+    rows.forEach(r -> ids.add(r.path("id").asText()));
+    Map<String, String> emails = data.emailsFor(ids);
+    rows.forEach(r -> {
+      if (r instanceof ObjectNode row) {
+        String email = emails.get(row.path("id").asText());
+        if (email != null) {
+          row.put("email", email);
+        } else {
+          row.putNull("email");
+        }
+      }
+    });
+    return out;
   }
 
   @PatchMapping("/users/{id}")
@@ -189,7 +209,7 @@ public class AdminApiController {
       @RequestParam(required = false) String status) {
     StringBuilder query = new StringBuilder(
         "select=id,user_id,status,application_status,verification_url,submitted_details,"
-            + "created_at,approved_at,rejected_at,user:profiles(username,display_name,role)"
+            + "created_at,approved_at,rejected_at,user:profiles!seller_verifications_user_id_fkey(username,display_name,role)"
             + "&order=created_at.desc");
     if (status != null && !status.isBlank()) {
       query.append("&application_status=eq.").append(requireIn(status, VERIFICATION_STATUSES, "status"));

@@ -1,0 +1,22 @@
+$kind: http-request
+name: Approve (makes this account a seller!) -> 200
+url: "{{baseUrl}}/api/kyc/didit/approve"
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: "{{authCookie}}"
+body:
+  type: text
+  content: |-
+    {
+      "sessionId": "{{sessionId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('success is true', () => pm.expect(body.success).to.be.true);
+      pm.test('Status is Approved', () => pm.expect(body.status).to.eql('Approved'));
+    language: text/javascript
+order: 5000
