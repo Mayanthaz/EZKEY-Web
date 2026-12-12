@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { MOCK_CATEGORIES } from "@/lib/constants";
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 
 export const metadata: Metadata = {
   title: "Categories",
@@ -30,8 +31,8 @@ export default function CategoriesPage() {
               className="glass-card p-8 group transition-all duration-500 hover:-translate-y-1"
             >
               <div className="flex items-start justify-between mb-4">
-                <div className="text-5xl transition-transform duration-500 group-hover:scale-110">
-                  {cat.icon}
+                <div className="transition-transform duration-500 group-hover:scale-110">
+                  <CategoryIcon slug={cat.slug} size={44} />
                 </div>
                 <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-neon-purple transition-all duration-300 group-hover:translate-x-1" />
               </div>

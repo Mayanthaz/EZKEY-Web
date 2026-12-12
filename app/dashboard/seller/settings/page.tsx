@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { User, Shield, CreditCard, Save, Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/seller/dashboard-kit";
 import {
   Select,
   SelectContent,
@@ -80,7 +80,7 @@ export default function SellerSettingsPage() {
         throw new Error(data.error || "Failed to update settings");
       }
 
-      toast.success("Store profile and payout preferences saved!");
+      toast.success("Settings saved");
     } catch (err: any) {
       toast.error(err.message || "Failed to save settings");
     } finally {
@@ -90,145 +90,132 @@ export default function SellerSettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-muted-foreground">
-        <Loader2 className="w-8 h-8 animate-spin text-neon-purple" />
-        <p className="text-xs">Loading store settings...</p>
-      </div>
+      <>
+        <PageHeader title="Settings" subtitle="Loading your store settings…" />
+        <div className="sd-panel sd-light" style={{ height: 220 }} aria-busy="true" />
+      </>
     );
   }
 
   return (
-    <form onSubmit={handleSave} className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Seller Store Profile & Settings</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage your public seller branding, contact email, and payout withdrawal preferences.
-        </p>
-      </div>
+    <form onSubmit={handleSave} className="max-w-[1040px]">
+      <PageHeader title="Settings" subtitle="How your store appears to buyers, and where your payouts go." />
 
-      {/* Store Profile */}
-      <div className="glass-card p-6 space-y-5">
-        <h2 className="font-display text-sm font-semibold flex items-center gap-2">
-          <User className="w-4 h-4 text-neon-purple" />
-          Store Profile
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">
-              Business / Store Display Name <span className="text-red-400">*</span>
-            </label>
-            <Input
-              type="text"
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              placeholder="e.g. Apex Digital Keys"
-              required
-            />
+      <div className="mt-6">
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Store profile</h2>
+            <p className="sd-section-desc">Buyers see your store name and description on your listings.</p>
           </div>
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">
-              Business Support Email <span className="text-red-400">*</span>
-            </label>
-            <Input
-              type="email"
-              value={businessEmail}
-              onChange={(e) => setBusinessEmail(e.target.value)}
-              placeholder="support@apexkeys.com"
-              required
-            />
+          <div className="sd-panel sd-light space-y-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="business-name" className="sd-field-label">Store name</label>
+                <Input
+                  id="business-name"
+                  type="text"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="The name buyers will see"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="business-email" className="sd-field-label">Support email</label>
+                <Input
+                  id="business-email"
+                  type="email"
+                  value={businessEmail}
+                  onChange={(e) => setBusinessEmail(e.target.value)}
+                  placeholder="Where buyers can reach you"
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="bio" className="sd-field-label">About your store</label>
+              <Textarea
+                id="bio"
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="What you sell, when you reply, and what you do if a key fails"
+              />
+              <p className="sd-field-help">Optional.</p>
+            </div>
           </div>
-        </div>
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground">Store Bio / Description</label>
-          <Textarea
-            rows={3}
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            placeholder="Tell buyers about your digital inventory, support hours, and warranty..."
-          />
-        </div>
-      </div>
+        </section>
 
-      {/* Payout Preferences */}
-      <div className="glass-card p-6 space-y-5">
-        <h2 className="font-display text-sm font-semibold flex items-center gap-2">
-          <CreditCard className="w-4 h-4 text-neon-green" />
-          Payout Method & Bank Details
-        </h2>
-
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground">Preferred Payout Channel</label>
-          <Select value={payoutMethod} onValueChange={(v) => setPayoutMethod(v as any)}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select payout method" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="stripe">Stripe Direct Connect</SelectItem>
-              <SelectItem value="paypal">PayPal</SelectItem>
-              <SelectItem value="bank_transfer">Direct Bank Wire</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {payoutMethod === "paypal" && (
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">PayPal Email</label>
-            <Input
-              type="email"
-              value={paypalEmail}
-              onChange={(e) => setPaypalEmail(e.target.value)}
-              placeholder="payouts@example.com"
-            />
-          </div>
-        )}
-
-        {payoutMethod === "bank_transfer" && (
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Bank Information / IBAN</label>
-            <Input
-              type="text"
-              value={bankAccountInfo}
-              onChange={(e) => setBankAccountInfo(e.target.value)}
-              placeholder="Account holder, IBAN / Routing #, SWIFT"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Verification Status */}
-      <div className="glass-card p-6 space-y-4">
-        <h2 className="font-display text-sm font-semibold flex items-center gap-2">
-          <Shield className="w-4 h-4 text-neon-blue" />
-          Seller Verification Status
-        </h2>
-        <div className="p-4 bg-neon-green/5 border border-neon-green/20 rounded-xl flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-neon-green shrink-0" />
-          <div className="text-xs">
-            <p className="font-bold text-foreground">Verified Merchant Account</p>
-            <p className="text-muted-foreground mt-0.5">
-              Your identity has been verified on EZKEY. Instant key delivery and marketplace listings are unlocked.
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Payouts</h2>
+            <p className="sd-section-desc">
+              Where we send your money when you request a payout. Bank details are stored encrypted.
             </p>
           </div>
-        </div>
+          <div className="sd-panel sd-light space-y-4 p-5">
+            <div>
+              <label className="sd-field-label">Payout method</label>
+              <Select value={payoutMethod} onValueChange={(v) => setPayoutMethod(v as any)}>
+                <SelectTrigger className="sm:max-w-xs">
+                  <SelectValue placeholder="Choose a method" />
+                </SelectTrigger>
+                <SelectContent className="sd-light">
+                  <SelectItem value="stripe">Stripe</SelectItem>
+                  <SelectItem value="paypal">PayPal</SelectItem>
+                  <SelectItem value="bank_transfer">Bank transfer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {payoutMethod === "paypal" && (
+              <div>
+                <label htmlFor="paypal-email" className="sd-field-label">PayPal email</label>
+                <Input
+                  id="paypal-email"
+                  type="email"
+                  value={paypalEmail}
+                  onChange={(e) => setPaypalEmail(e.target.value)}
+                  placeholder="The email on your PayPal account"
+                />
+              </div>
+            )}
+
+            {payoutMethod === "bank_transfer" && (
+              <div>
+                <label htmlFor="bank-info" className="sd-field-label">Bank details</label>
+                <Input
+                  id="bank-info"
+                  type="text"
+                  value={bankAccountInfo}
+                  onChange={(e) => setBankAccountInfo(e.target.value)}
+                  placeholder="Account holder, IBAN or account number, SWIFT"
+                />
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Verification</h2>
+            <p className="sd-section-desc">Your identity check, which lets you sell on EZKEY.</p>
+          </div>
+          <div className="sd-panel sd-light flex items-center gap-3 p-5">
+            <span className="sd-pill sd-pill-good">Verified</span>
+            <p className="text-sm" style={{ color: "var(--sd-muted)" }}>
+              Your identity is verified and approved. You can list and sell.
+            </p>
+          </div>
+        </section>
       </div>
 
-      <Button
-        type="submit"
-        disabled={isSaving}
-        className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold px-8"
-      >
-        {isSaving ? (
-          <>
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            Saving Profile...
-          </>
-        ) : (
-          <>
-            <Save className="w-4 h-4 mr-2" />
-            Save Changes
-          </>
-        )}
-      </Button>
+      <div className="flex justify-end border-t pt-6" style={{ borderColor: "var(--sd-edge)" }}>
+        <button type="submit" disabled={isSaving} className="sd-btn-primary">
+          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSaving ? "Saving…" : "Save changes"}
+        </button>
+      </div>
     </form>
   );
 }

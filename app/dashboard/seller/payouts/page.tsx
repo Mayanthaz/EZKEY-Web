@@ -1,199 +1,162 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import {
-  DollarSign,
-  Clock,
-  Wallet,
-  ArrowUpRight,
-  ShieldCheck,
-  Loader2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { RequestPayoutDialog } from "@/components/seller/RequestPayoutDialog";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { RequestPayoutDialog } from "@/components/seller/RequestPayoutDialog";
+import {
+  type Financials,
+  MIN_PAYOUT,
+  MoneyStrip,
+  PageHeader,
+  PayoutStatus,
+  SkeletonRows,
+  money,
+  shortDate,
+} from "@/components/seller/dashboard-kit";
+
+const METHOD_LABEL: Record<string, string> = {
+  stripe: "Stripe",
+  paypal: "PayPal",
+  bank_transfer: "Bank transfer",
+};
 
 export default function PayoutsPage() {
-  const [financials, setFinancials] = useState<any>({
+  const [financials, setFinancials] = useState<Financials>({
     availableBalance: 0,
     pendingEscrow: 0,
     totalEarned: 0,
     payouts: [],
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-
-  useEffect(() => {
-    fetchPayouts();
-  }, []);
 
   const fetchPayouts = async () => {
     setIsLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch("/api/seller/payouts");
       const data = await res.json();
       if (res.ok) {
         setFinancials({
-          availableBalance: data.availableBalance || 0,
-          pendingEscrow: data.pendingEscrow || 0,
-          totalEarned: data.totalEarned || 0,
+          availableBalance: Number(data.availableBalance) || 0,
+          pendingEscrow: Number(data.pendingEscrow) || 0,
+          totalEarned: Number(data.totalEarned) || 0,
           payouts: data.payouts || [],
         });
       } else {
-        toast.error(data.error || "Failed to load financials");
+        setLoadError(true);
+        toast.error(data.error || "Couldn't load your balances");
       }
     } catch {
-      toast.error("Failed to connect to internal payouts API");
+      setLoadError(true);
+      toast.error("Couldn't reach the server to load your balances");
     } finally {
       setIsLoading(false);
     }
   };
 
+  useEffect(() => {
+    fetchPayouts();
+  }, []);
+
+  const canWithdraw = !isLoading && financials.availableBalance >= MIN_PAYOUT;
+  const payouts = [...financials.payouts].sort(
+    (a, b) => +new Date(b.created_at) - +new Date(a.created_at)
+  );
+  const inFlight = payouts.filter((p) => p.status === "pending" || p.status === "processing");
+  const inFlightTotal = inFlight.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold">Earnings & Payouts Ledger</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Monitor escrow releases, track revenue net of 5% platform fees, and withdraw funds.
-          </p>
-        </div>
-        <Button
-          onClick={() => setIsDialogOpen(true)}
-          disabled={financials.availableBalance < 10}
-          className="bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold"
-        >
-          <Wallet className="w-4 h-4 mr-2" />
-          Request Payout
-        </Button>
-      </div>
+    <>
+      <PageHeader
+        title="Payouts"
+        subtitle={
+          isLoading
+            ? "Loading your balances…"
+            : inFlight.length > 0
+            ? `${money(inFlightTotal)} is on its way to you.`
+            : canWithdraw
+            ? `${money(financials.availableBalance)} is ready to withdraw.`
+            : "Money from completed orders lands here, after the 5% EZKEY fee."
+        }
+        action={
+          <button
+            type="button"
+            className="sd-btn-primary"
+            onClick={() => setIsDialogOpen(true)}
+            disabled={!canWithdraw}
+            title={canWithdraw ? undefined : `You can withdraw once you have ${money(MIN_PAYOUT)}`}
+          >
+            Request payout
+          </button>
+        }
+      />
 
-      {/* Financials Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-card p-5 group">
-          <div className="w-10 h-10 rounded-xl bg-neon-green/10 flex items-center justify-center mb-3">
-            <DollarSign className="w-5 h-5 text-neon-green" />
-          </div>
-          <p className="font-display text-2xl font-bold text-neon-green">
-            ${financials.availableBalance.toFixed(2)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Available for Withdrawal (Completed Orders)
-          </p>
-        </div>
+      <MoneyStrip data={financials} loading={isLoading} />
 
-        <div className="glass-card p-5 group">
-          <div className="w-10 h-10 rounded-xl bg-neon-blue/10 flex items-center justify-center mb-3">
-            <Clock className="w-5 h-5 text-neon-blue" />
-          </div>
-          <p className="font-display text-2xl font-bold text-neon-blue">
-            ${financials.pendingEscrow.toFixed(2)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Held in Escrow (Awaiting Buyer Confirmation)
-          </p>
+      <section className="sd-panel overflow-hidden" aria-labelledby="history-title">
+        <div className="sd-panel-head">
+          <h2 id="history-title" className="sd-panel-title">
+            Payout history
+          </h2>
+          <span className="sd-panel-meta">Minimum payout {money(MIN_PAYOUT)}</span>
         </div>
-
-        <div className="glass-card p-5 group">
-          <div className="w-10 h-10 rounded-xl bg-neon-purple/10 flex items-center justify-center mb-3">
-            <Wallet className="w-5 h-5 text-neon-purple" />
-          </div>
-          <p className="font-display text-2xl font-bold text-foreground">
-            ${financials.totalEarned.toFixed(2)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Total Net Lifetime Earnings
-          </p>
-        </div>
-      </div>
-
-      {/* Payout History Ledger */}
-      <div className="glass-card overflow-hidden">
-        <div className="p-5 border-b border-cyber-border flex items-center justify-between">
-          <h2 className="font-display text-base font-bold">Payout Transactions</h2>
-          <span className="text-xs text-muted-foreground">
-            Minimum withdrawal threshold: $10.00
-          </span>
-        </div>
-
         {isLoading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-8 h-8 animate-spin text-neon-purple" />
-            <p className="text-xs">Loading ledger records...</p>
-          </div>
-        ) : financials.payouts.length === 0 ? (
-          <div className="py-12 text-center text-muted-foreground space-y-1">
-            <p className="text-sm font-semibold">No payout requests recorded</p>
-            <p className="text-xs">When you request a payout, the transaction log will appear here.</p>
-          </div>
+          <SkeletonRows rows={3} />
+        ) : loadError ? (
+          <p className="sd-empty pt-0">
+            Couldn&apos;t load your payouts.{" "}
+            <button type="button" className="underline" onClick={fetchPayouts}>
+              Try again
+            </button>
+          </p>
+        ) : payouts.length === 0 ? (
+          <p className="sd-empty pt-0">
+            You haven&apos;t requested a payout yet. Each request shows here with its status
+            until the money reaches you.
+          </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="border-cyber-border">
-                <TableHead>Payout Reference</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead className="hidden sm:table-cell">Destination</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Date Requested</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {financials.payouts.map((p: any) => (
-                <TableRow key={p.id} className="border-cyber-border/40 hover:bg-white/[0.02]">
-                  <TableCell className="font-mono text-xs font-semibold text-neon-purple">
-                    {p.id}
-                  </TableCell>
-                  <TableCell className="font-bold text-neon-green">
-                    ${Number(p.amount).toFixed(2)}
-                  </TableCell>
-                  <TableCell className="capitalize text-xs font-medium">
-                    {p.method}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground hidden sm:table-cell max-w-[150px] truncate">
-                    {p.destination}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        p.status === "completed"
-                          ? "default"
-                          : p.status === "processing"
-                          ? "secondary"
-                          : "outline"
-                      }
-                      className="text-[10px] capitalize font-bold"
+          <div className="overflow-x-auto">
+            <table className="sd-table">
+              <thead>
+                <tr>
+                  <th>Requested</th>
+                  <th>Method</th>
+                  <th className="hidden sm:table-cell">To</th>
+                  <th>Status</th>
+                  <th className="r">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payouts.map((p) => (
+                  <tr key={p.id}>
+                    <td className="num whitespace-nowrap">{shortDate(p.created_at)}</td>
+                    <td>{METHOD_LABEL[p.method] || p.method || "—"}</td>
+                    <td
+                      className="hidden max-w-[220px] truncate sm:table-cell"
+                      style={{ color: "var(--sd-muted)" }}
                     >
-                      {p.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">
-                    {new Date(p.created_at).toLocaleDateString()}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                      {p.destination || "—"}
+                    </td>
+                    <td>
+                      <PayoutStatus status={p.status} />
+                    </td>
+                    <td className="r num">{money(p.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
 
-      {/* Request Payout Dialog */}
       <RequestPayoutDialog
         isOpen={isDialogOpen}
         availableBalance={financials.availableBalance}
         onClose={() => setIsDialogOpen(false)}
         onPayoutRequested={() => fetchPayouts()}
       />
-    </div>
+    </>
   );
 }

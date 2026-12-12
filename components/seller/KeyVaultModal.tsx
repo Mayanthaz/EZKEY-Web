@@ -9,10 +9,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { KeyRound, Plus, ShieldCheck, Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 type KeyVaultModalProps = {
@@ -118,141 +116,105 @@ export function KeyVaultModal({
     .map((k) => k.trim())
     .filter((k) => k.length > 0).length;
 
+  const KEY_STATUS: Record<string, string> = {
+    available: "",
+    reserved: "sd-pill-warn",
+    sold: "sd-pill-info",
+    revoked: "sd-pill-bad",
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sd-light bg-white backdrop-blur-none sm:max-w-xl">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-neon-purple/10 border border-neon-purple/20 text-neon-purple">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg">Key Vault & Inventory</DialogTitle>
-              <DialogDescription className="text-xs truncate max-w-sm mt-0.5">
-                {listingTitle}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-lg font-semibold">Keys</DialogTitle>
+          <DialogDescription className="max-w-sm truncate text-[13px]" style={{ color: "var(--sd-faint)" }}>
+            {listingTitle}
+          </DialogDescription>
         </DialogHeader>
 
-        {/* Inventory Summary Chips */}
-        <div className="grid grid-cols-3 gap-3 p-3 rounded-xl bg-white/[0.02] border border-cyber-border text-center">
-          <div>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Available
-            </p>
-            <p className="text-lg font-bold text-neon-green mt-0.5 font-display">
-              {availableCount}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Sold
-            </p>
-            <p className="text-lg font-bold text-neon-blue mt-0.5 font-display">
-              {soldCount}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-              Total Keys
-            </p>
-            <p className="text-lg font-bold text-foreground mt-0.5 font-display">
-              {keys.length}
-            </p>
-          </div>
+        <div className="sd-well grid grid-cols-3">
+          {[
+            { label: "Available", value: availableCount },
+            { label: "Sold", value: soldCount },
+            { label: "Total", value: keys.length },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              className="px-4 py-3"
+              style={{ borderLeft: i ? "1px solid var(--sd-line)" : undefined }}
+            >
+              <p className="sd-label">{s.label}</p>
+              <p className="num text-lg font-semibold">{isLoading ? "—" : s.value}</p>
+            </div>
+          ))}
         </div>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-          <TabsList className="grid grid-cols-2 bg-cyber-card border border-cyber-border">
-            <TabsTrigger value="view">Vault Keys ({keys.length})</TabsTrigger>
-            <TabsTrigger value="add">
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              Add Keys Bulk
-            </TabsTrigger>
+          <TabsList className="grid grid-cols-2">
+            <TabsTrigger value="view">In the vault</TabsTrigger>
+            <TabsTrigger value="add">Add keys</TabsTrigger>
           </TabsList>
 
-          {/* View Tab */}
-          <TabsContent value="view" className="space-y-3 mt-3">
+          <TabsContent value="view" className="mt-3 space-y-3">
             {isLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground gap-2">
-                <Loader2 className="w-6 h-6 animate-spin text-neon-purple" />
-                <span className="text-xs">Loading vault inventory...</span>
+              <div className="space-y-2" aria-busy="true">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="sd-bar block" style={{ height: 40 }} />
+                ))}
               </div>
             ) : keys.length === 0 ? (
-              <div className="py-10 text-center border border-dashed border-cyber-border rounded-xl">
-                <ShieldCheck className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
-                <p className="text-sm font-semibold">No keys loaded yet</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Switch to &apos;Add Keys Bulk&apos; to paste your digital keys.
-                </p>
-              </div>
+              <p className="sd-well p-4 text-sm" style={{ color: "var(--sd-muted)" }}>
+                No keys yet. Open Add keys and paste them in, one per line.
+              </p>
             ) : (
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+              <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
                 {keys.map((k) => (
-                  <div
-                    key={k.id}
-                    className="flex items-center justify-between p-3 rounded-xl border border-cyber-border/40 bg-white/[0.01]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-foreground font-semibold">
-                        {k.masked_code}
-                      </span>
-                    </div>
-                    <Badge
-                      variant={
-                        k.status === "available"
-                          ? "default"
-                          : k.status === "sold"
-                          ? "secondary"
-                          : "outline"
-                      }
-                      className="text-[10px] capitalize"
-                    >
-                      {k.status}
-                    </Badge>
+                  <div key={k.id} className="sd-well flex items-center justify-between px-3 py-2.5">
+                    <span className="font-mono text-xs">{k.masked_code}</span>
+                    <span className={`sd-pill ${KEY_STATUS[k.status] ?? ""}`}>
+                      {k.status.charAt(0).toUpperCase() + k.status.slice(1)}
+                    </span>
                   </div>
                 ))}
               </div>
             )}
+            <p className="sd-meta">Keys are stored encrypted and shown masked here.</p>
           </TabsContent>
 
-          {/* Add Keys Tab */}
-          <TabsContent value="add" className="space-y-3 mt-3">
+          <TabsContent value="add" className="mt-3 space-y-3">
             <div>
-              <label className="text-xs font-semibold text-muted-foreground">
-                Paste digital license keys (one key per line):
+              <label htmlFor="vault-keys" className="sd-field-label">
+                Keys, one per line
               </label>
               <Textarea
+                id="vault-keys"
                 rows={6}
                 value={bulkInput}
                 onChange={(e) => setBulkInput(e.target.value)}
-                placeholder="XXXXX-XXXXX-XXXXX-XXXXX&#10;YYYYY-YYYYY-YYYYY-YYYYY&#10;ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ"
-                className="mt-1 font-mono text-xs"
+                placeholder="Paste one key per line"
+                className="font-mono text-xs"
               />
-              <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
-                <span>
-                  Detected keys to add:{" "}
-                  <strong className="text-neon-purple">{parsedKeyCount}</strong>
-                </span>
-                <span>Automatic stock increment</span>
-              </div>
+              <p className="sd-field-help num">
+                {parsedKeyCount === 0
+                  ? "Each key you add raises the listing's stock by one."
+                  : `${parsedKeyCount} ${parsedKeyCount === 1 ? "key" : "keys"} ready to add.`}
+              </p>
             </div>
 
-            <Button
+            <button
+              type="button"
               onClick={handleAddKeys}
               disabled={isSubmitting || parsedKeyCount === 0}
-              className="w-full bg-neon-purple hover:bg-neon-purple/90 text-white font-semibold"
+              className="sd-btn-primary w-full"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Storing Keys into Vault...
-                </>
-              ) : (
-                `Add ${parsedKeyCount} Key(s) to Vault`
-              )}
-            </Button>
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSubmitting
+                ? "Adding…"
+                : parsedKeyCount > 0
+                ? `Add ${parsedKeyCount} ${parsedKeyCount === 1 ? "key" : "keys"}`
+                : "Add keys"}
+            </button>
           </TabsContent>
         </Tabs>
       </DialogContent>

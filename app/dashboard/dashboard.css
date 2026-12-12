@@ -1,0 +1,279 @@
+/* ============================================================
+   Dashboard — "true-black flat"
+   One black ground; panels are one lightness step up (#111) with no
+   borders, glows or shadows; colour is kept for money and status.
+   The main action on a screen is a white pill with black text.
+   ============================================================ */
+
+/* Tokens live on :root so dialogs and menus (rendered in portals) get them too. */
+:root {
+  --sd-ground: #000000;
+  --sd-surface: #111111;
+  --sd-raised: #1c1c1c;
+  --sd-line: #1f1f1f;      /* rules inside panels */
+  --sd-edge: #1a1a1a;      /* rules on the ground (sidebar) */
+  --sd-control: #3a3a3a;   /* outlines on controls */
+  --sd-text: #ffffff;
+  --sd-muted: #b4b4b4;
+  --sd-faint: #949494;
+  --sd-money: #22c55e;     /* EZKEY green: money and "good" only */
+  --sd-money-bg: #10261a;
+  --sd-warn: #f5b544;
+  --sd-warn-bg: #2a2111;
+  --sd-bad: #f0607a;
+  --sd-bad-bg: #2c1a20;
+  --sd-info: #7cc4f5;
+  --sd-info-bg: #13222e;
+  --sd-hover: #161616;     /* row / card hover */
+  --sd-field: #0b0b0b;     /* dark inputs (search) */
+  --sd-field-edge: #2a2a2a;
+}
+
+/* Seller pages: a softer charcoal instead of jet black. Same proportions,
+   every step lifted, so panels still sit one shade above the page. */
+.sd-soft {
+  --sd-ground: #141414;
+  --sd-surface: #1c1c1c;
+  --sd-raised: #272727;
+  --sd-line: #2b2b2b;
+  --sd-edge: #262626;
+  --sd-control: #474747;
+  --sd-hover: #222222;
+  --sd-field: #1c1c1c;
+  --sd-field-edge: #333333;
+}
+
+.sd {
+  background: var(--sd-ground);
+  color: var(--sd-text);
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- page title ---------- */
+.sd-title { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+.sd-subtitle { font-size: 14px; line-height: 20px; color: var(--sd-muted); margin-top: 4px; }
+
+/* ---------- panels ---------- */
+.sd-panel { background: var(--sd-surface); border-radius: 16px; }
+.sd-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px 20px 14px;
+}
+.sd-panel-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+.sd-panel-meta { font-size: 13px; color: var(--sd-faint); }
+.sd-well { background: var(--sd-raised); border-radius: 10px; }
+
+.sd-label { font-size: 13px; line-height: 18px; color: var(--sd-muted); }
+.sd-meta { font-size: 12px; line-height: 16px; color: var(--sd-faint); }
+
+/* ---------- buttons ---------- */
+/* display sits in :where() (zero specificity) so Tailwind's hidden / sm:inline-flex still win */
+:where(.sd-btn, .sd-btn-primary, .sd-btn-ghost) { display: inline-flex; }
+.sd-btn,
+.sd-btn-primary,
+.sd-btn-ghost {
+  align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 16px; border-radius: 999px;
+  font-size: 14px; font-weight: 500; white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+.sd-btn-primary { background: #ffffff; color: #000000; }
+.sd-btn-primary:hover { background: #e4e4e4; }
+.sd-btn { border: 1px solid var(--sd-control); color: var(--sd-text); background: transparent; }
+.sd-btn:hover { background: var(--sd-raised); border-color: #5a5a5a; }
+.sd-btn-ghost { color: var(--sd-muted); background: transparent; padding: 0 10px; }
+.sd-btn-ghost:hover { color: var(--sd-text); background: var(--sd-raised); }
+.sd-btn-sm { height: 30px; padding: 0 12px; font-size: 13px; }
+.sd-btn-danger { color: var(--sd-bad); }
+.sd-btn-danger:hover { color: var(--sd-bad); background: var(--sd-bad-bg); }
+.sd-btn-primary:active, .sd-btn:active, .sd-btn-ghost:active { transform: scale(0.98); }
+.sd-btn-primary:disabled, .sd-btn:disabled, .sd-btn-ghost:disabled,
+.sd-btn-primary[aria-disabled="true"] {
+  background: var(--sd-raised); color: var(--sd-faint); border-color: transparent; cursor: not-allowed; transform: none;
+}
+
+/* ---------- pills (pale tint, same-hue text) ---------- */
+.sd-pill {
+  align-items: center; gap: 6px; flex: none; white-space: nowrap;
+  height: 22px; padding: 0 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; line-height: 1;
+  background: var(--sd-raised); color: var(--sd-muted);
+}
+.sd-pill-good { background: var(--sd-money-bg); color: var(--sd-money); }
+.sd-pill-warn { background: var(--sd-warn-bg); color: var(--sd-warn); }
+.sd-pill-bad { background: var(--sd-bad-bg); color: var(--sd-bad); }
+.sd-pill-info { background: var(--sd-info-bg); color: var(--sd-info); }
+.sd-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+
+/* ---------- money strip: one container split by rules ---------- */
+.sd-strip { display: grid; grid-template-columns: 1fr; }
+.sd-strip > * { padding: 20px; }
+.sd-strip > * + * { border-top: 1px solid var(--sd-line); }
+@media (min-width: 768px) {
+  .sd-strip { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+  .sd-strip > * + * { border-top: 0; border-left: 1px solid var(--sd-line); }
+}
+.sd-figure { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.sd-figure-lead { font-size: 32px; line-height: 40px; }
+
+/* ---------- count filters ---------- */
+.sd-counts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.sd-counts::-webkit-scrollbar { display: none; }
+.sd-count {
+  flex: 1 0 128px; text-align: left; padding: 11px 14px; border-radius: 12px;
+  background: var(--sd-surface); border: 1.5px solid transparent;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.sd-count:hover { background: var(--sd-hover); }
+.sd-count[aria-pressed="true"] { border-color: #d4d4d4; background: var(--sd-raised); }
+.sd-count .sd-label { display: block; }
+.sd-count strong { display: block; font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- search ---------- */
+.sd-search { position: relative; width: 100%; max-width: 320px; }
+.sd-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--sd-faint); pointer-events: none; }
+.sd-search input {
+  width: 100%; height: 36px; padding: 0 12px 0 36px; border-radius: 999px;
+  background: var(--sd-surface); border: 1px solid var(--sd-line); color: var(--sd-text); font-size: 14px;
+}
+.sd-search input::placeholder { color: var(--sd-faint); }
+.sd-search input:focus { outline: none; border-color: #5a5a5a; }
+
+/* ---------- tables ---------- */
+.sd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sd-table th {
+  text-align: left; font-size: 12px; font-weight: 400; color: var(--sd-faint);
+  padding: 0 12px 10px; white-space: nowrap;
+}
+.sd-table td { padding: 12px; border-top: 1px solid var(--sd-line); vertical-align: middle; }
+.sd-table th:first-child, .sd-table td:first-child { padding-left: 20px; }
+.sd-table th:last-child, .sd-table td:last-child { padding-right: 20px; }
+.sd-table .r { text-align: right; }
+.sd-table tbody tr { transition: background-color 120ms ease; }
+.sd-table tbody tr:hover { background: var(--sd-hover); }
+
+/* ---------- rows (lists inside panels) ---------- */
+.sd-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--sd-line); }
+.sd-row-first { border-top: 0; }
+
+/* ---------- empty / loading ---------- */
+.sd-empty { padding: 20px; font-size: 14px; color: var(--sd-muted); }
+:where(.sd-bar) { display: inline-block; }
+:where(.sd-pill) { display: inline-flex; }
+.sd-bar { border-radius: 6px; background: var(--sd-raised); }
+
+/* ---------- forms inside the dashboard ---------- */
+.sd-field-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+.sd-field-help { font-size: 13px; color: var(--sd-faint); margin-top: 6px; }
+.sd input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.sd textarea,
+.sd button[role="combobox"] {
+  background: var(--sd-field); border-color: var(--sd-field-edge); box-shadow: none;
+}
+.sd input:focus-visible, .sd textarea:focus-visible, .sd button[role="combobox"]:focus-visible {
+  border-color: #6a6a6a; --tw-ring-color: transparent;
+}
+.sd input::placeholder, .sd textarea::placeholder { color: #8a8a8a; }
+
+/* settings-style section: label column beside its panel */
+.sd-section { display: grid; gap: 16px; padding: 32px 0; border-top: 1px solid var(--sd-edge); }
+.sd-section:first-of-type { border-top: 0; padding-top: 8px; }
+@media (min-width: 1024px) {
+  .sd-section { grid-template-columns: 300px minmax(0, 1fr); gap: 40px; }
+}
+.sd-section-title { font-size: 16px; font-weight: 500; line-height: 24px; }
+.sd-section-desc { font-size: 14px; line-height: 20px; color: var(--sd-muted); margin-top: 4px; }
+
+/* option cards (radio-like) */
+.sd-option {
+  text-align: left; padding: 14px 16px; border-radius: 12px; background: var(--sd-raised);
+  border: 1.5px solid transparent; transition: border-color 150ms ease, background-color 150ms ease;
+}
+.sd-option:hover { background: var(--sd-hover); }
+.sd-option[aria-checked="true"] { border-color: #d4d4d4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-btn-primary:active, .sd-btn:active, .sd-btn-ghost:active { transform: none; }
+}
+
+/* ============================================================
+   Light form sheets: white panels on the black page, for typing.
+   Add .sd-light to a panel (or a dialog). It swaps the dashboard
+   tokens and the shadcn theme variables for everything inside it.
+   ============================================================ */
+.sd-light {
+  --sd-surface: #ffffff;
+  --sd-raised: #f4f4f5;
+  --sd-line: #e7e7e9;
+  --sd-control: #d4d4d8;
+  --sd-text: #111111;
+  --sd-muted: #52525b;
+  --sd-faint: #6b6b73;
+  --sd-money: #15803d;
+  --sd-money-bg: #dcfae5;
+  --sd-warn: #92400e;
+  --sd-warn-bg: #fef3c7;
+  --sd-bad: #b91c1c;
+  --sd-bad-bg: #fee2e2;
+  --sd-info: #1d4ed8;
+  --sd-info-bg: #dbeafe;
+  /* shadcn theme variables, so Tabs, dialog titles etc. go dark-on-white */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 7%;
+  --muted: 240 5% 95%;
+  --muted-foreground: 240 4% 34%;
+  --border: 240 6% 88%;
+  --input: 240 6% 84%;
+  --ring: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --accent: 240 5% 94%;
+  --accent-foreground: 0 0% 7%;
+  background: #ffffff;
+  color: #111111;
+}
+
+/* the main action inside a white sheet is black */
+.sd-light .sd-btn-primary { background: #111111; color: #ffffff; }
+.sd-light .sd-btn-primary:hover { background: #2e2e2e; }
+.sd-light .sd-btn:hover { border-color: #a1a1aa; }
+
+/* fields: white, grey edge, black text, black edge on focus */
+.sd-light input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.sd-light textarea,
+.sd-light button[role="combobox"] {
+  background: #ffffff !important;
+  border: 1px solid #d4d4d8 !important;
+  color: #111111 !important;
+  box-shadow: none !important;
+}
+.sd-light input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover,
+.sd-light textarea:hover,
+.sd-light button[role="combobox"]:hover { border-color: #a1a1aa !important; }
+.sd-light input:focus-visible,
+.sd-light textarea:focus-visible,
+.sd-light textarea:focus,
+.sd-light button[role="combobox"]:focus-visible {
+  border-color: #111111 !important;
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08) !important;
+  outline: none !important;
+}
+.sd-light input::placeholder,
+.sd-light textarea::placeholder { color: #71717a !important; }
+.sd-light button[role="combobox"] svg { color: #52525b !important; }
+.sd-light button[role="combobox"][data-placeholder] { color: #71717a !important; }
+
+/* option cards inside a white sheet */
+.sd-light .sd-option { background: #ffffff; border: 1.5px solid #e4e4e7; }
+.sd-light .sd-option:hover { background: #fafafa; border-color: #a1a1aa; }
+.sd-light .sd-option[aria-checked="true"] { border-color: #111111; background: #fafafa; }
+
+/* a white dialog: no glass, a quiet edge */
+.sd-light[data-slot="dialog-content"] { border-color: transparent; }
+.sd-light [data-slot="dialog-close"]:hover { background: #f4f4f5; }
+.sd-light .sd-btn-primary:disabled,
+.sd-light .sd-btn:disabled { background: #e4e4e7; color: #71717a; border-color: transparent; cursor: not-allowed; }
