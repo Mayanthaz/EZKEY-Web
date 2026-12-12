@@ -57,6 +57,31 @@
     --chart-4: 330 80% 60%;
     --chart-5: 25 95% 53%;
   }
+
+  /* Light panel inside the dark site (used by the become-a-seller form). Re-declares the theme
+     colours for everything inside it, including select menus that get this class. */
+  .form-surface-light {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 240 10% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 10%;
+    --primary: 263 70% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 10% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 40%;
+    --accent: 263 70% 96%;
+    --accent-foreground: 263 60% 35%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 82%;
+    --ring: 263 70% 50%;
+  }
 }
 
 @layer base {
