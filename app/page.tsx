@@ -83,7 +83,7 @@ export default function HomePage() {
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16
                           animate-slide-up" style={{ animationDelay: "0.2s" }}>
-              <Button asChild className="btn-neon border-0 text-base !px-8 !py-4 group h-auto w-full sm:w-auto">
+              <Button asChild className="btn-neon border-0 !rounded-full text-base !px-9 !py-4 group h-auto w-full sm:w-auto">
                 <Link href="/marketplace">
                   <span className="relative z-10 flex items-center gap-2">
                     <ShoppingBag className="w-5 h-5" />
@@ -92,7 +92,7 @@ export default function HomePage() {
                   </span>
                 </Link>
               </Button>
-              <Button variant="outline" asChild className="btn-ghost-neon border-white/10 text-base !px-8 !py-4 h-auto group w-full sm:w-auto">
+              <Button variant="outline" asChild className="btn-ghost-neon !rounded-full !border-white/15 !bg-white/[0.06] text-base !px-9 !py-4 h-auto group w-full sm:w-auto">
                 <Link href="/become-a-seller">
                   Become a Seller
                   <ChevronRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />

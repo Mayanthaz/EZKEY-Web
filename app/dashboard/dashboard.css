@@ -24,6 +24,23 @@
   --sd-bad-bg: #2c1a20;
   --sd-info: #7cc4f5;
   --sd-info-bg: #13222e;
+  --sd-hover: #161616;     /* row / card hover */
+  --sd-field: #0b0b0b;     /* dark inputs (search) */
+  --sd-field-edge: #2a2a2a;
+}
+
+/* Seller pages: a softer charcoal instead of jet black. Same proportions,
+   every step lifted, so panels still sit one shade above the page. */
+.sd-soft {
+  --sd-ground: #141414;
+  --sd-surface: #1c1c1c;
+  --sd-raised: #272727;
+  --sd-line: #2b2b2b;
+  --sd-edge: #262626;
+  --sd-control: #474747;
+  --sd-hover: #222222;
+  --sd-field: #1c1c1c;
+  --sd-field-edge: #333333;
 }
 
 .sd {
@@ -65,7 +82,7 @@
 .sd-btn-primary { background: #ffffff; color: #000000; }
 .sd-btn-primary:hover { background: #e4e4e4; }
 .sd-btn { border: 1px solid var(--sd-control); color: var(--sd-text); background: transparent; }
-.sd-btn:hover { background: var(--sd-raised); border-color: #4a4a4a; }
+.sd-btn:hover { background: var(--sd-raised); border-color: #5a5a5a; }
 .sd-btn-ghost { color: var(--sd-muted); background: transparent; padding: 0 10px; }
 .sd-btn-ghost:hover { color: var(--sd-text); background: var(--sd-raised); }
 .sd-btn-sm { height: 30px; padding: 0 12px; font-size: 13px; }
@@ -109,7 +126,7 @@
   background: var(--sd-surface); border: 1.5px solid transparent;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
-.sd-count:hover { background: #161616; }
+.sd-count:hover { background: var(--sd-hover); }
 .sd-count[aria-pressed="true"] { border-color: #d4d4d4; background: var(--sd-raised); }
 .sd-count .sd-label { display: block; }
 .sd-count strong { display: block; font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -135,7 +152,7 @@
 .sd-table th:last-child, .sd-table td:last-child { padding-right: 20px; }
 .sd-table .r { text-align: right; }
 .sd-table tbody tr { transition: background-color 120ms ease; }
-.sd-table tbody tr:hover { background: #151515; }
+.sd-table tbody tr:hover { background: var(--sd-hover); }
 
 /* ---------- rows (lists inside panels) ---------- */
 .sd-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--sd-line); }
@@ -153,7 +170,7 @@
 .sd input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .sd textarea,
 .sd button[role="combobox"] {
-  background: #0b0b0b; border-color: #2a2a2a; box-shadow: none;
+  background: var(--sd-field); border-color: var(--sd-field-edge); box-shadow: none;
 }
 .sd input:focus-visible, .sd textarea:focus-visible, .sd button[role="combobox"]:focus-visible {
   border-color: #6a6a6a; --tw-ring-color: transparent;
@@ -174,7 +191,7 @@
   text-align: left; padding: 14px 16px; border-radius: 12px; background: var(--sd-raised);
   border: 1.5px solid transparent; transition: border-color 150ms ease, background-color 150ms ease;
 }
-.sd-option:hover { background: #222; }
+.sd-option:hover { background: var(--sd-hover); }
 .sd-option[aria-checked="true"] { border-color: #d4d4d4; }
 
 @media (prefers-reduced-motion: reduce) {

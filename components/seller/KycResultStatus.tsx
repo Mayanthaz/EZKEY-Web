@@ -114,7 +114,7 @@ export function KycResultStatus() {
   const Icon = isLoading ? Loader2 : copy.icon;
 
   return (
-    <div className="mx-auto max-w-2xl rounded-xl border border-cyber-border bg-cyber-card/70 p-6 text-center shadow-2xl">
+    <div className="mx-auto max-w-2xl sd-panel p-6 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neon-purple/10">
         <Icon
           className={`h-7 w-7 text-neon-purple ${isLoading ? "animate-spin" : ""}`}

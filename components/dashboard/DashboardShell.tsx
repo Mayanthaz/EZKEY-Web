@@ -48,7 +48,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const navLinks = isSellerRoute ? sellerLinks : buyerLinks;
 
   return (
-    <div className="sd flex min-h-screen pt-16 lg:pt-[4.5rem]">
+    <div className={cn("sd flex min-h-screen pt-16 lg:pt-[4.5rem]", isSellerRoute && "sd-soft")}>
       {/* Sidebar: on the page ground, divided by one rule */}
       <aside
         className={cn(
