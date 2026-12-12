@@ -8,18 +8,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  PackageCheck,
-  Truck,
-  Shield,
-  Loader2,
-  Copy,
-  CheckCircle2,
-  AlertCircle,
-} from "lucide-react";
+import { Loader2, Copy } from "lucide-react";
+import { OrderStatus, money } from "@/components/seller/dashboard-kit";
 import { toast } from "sonner";
 
 type OrderFulfilmentDialogProps = {
@@ -85,88 +76,74 @@ export function OrderFulfilmentDialog({
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard!");
+    toast.success("Copied");
+  };
+
+  const ESCROW: Record<string, string> = {
+    pending: "Pending",
+    held: "Held until the buyer confirms",
+    released: "Released to you",
+    completed: "Released to you",
+    refunded: "Refunded to the buyer",
+    disputed: "Frozen while the dispute is open",
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sd-light bg-white backdrop-blur-none sm:max-w-lg">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-neon-green/10 border border-neon-green/20 text-neon-green">
-              <PackageCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg">Order Details & Fulfilment</DialogTitle>
-              <DialogDescription className="font-mono text-xs text-neon-purple mt-0.5">
-                {order.order_number}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-lg font-semibold">{order.product_title}</DialogTitle>
+          <DialogDescription className="text-[13px]" style={{ color: "var(--sd-faint)" }}>
+            Order <span className="font-mono">{order.order_number}</span> · {order.buyer_name || "Buyer"}
+          </DialogDescription>
         </DialogHeader>
 
-        {/* Order Metadata */}
-        <div className="p-4 rounded-xl bg-white/[0.02] border border-cyber-border space-y-3">
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-muted-foreground">Product Item:</span>
-            <span className="font-semibold text-foreground truncate max-w-[220px]">
-              {order.product_title}
-            </span>
+        <dl className="sd-well space-y-2 p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <dt style={{ color: "var(--sd-muted)" }}>Status</dt>
+            <dd>
+              <OrderStatus status={order.status} />
+            </dd>
           </div>
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-muted-foreground">Buyer Account:</span>
-            <span className="font-medium text-foreground">{order.buyer_name}</span>
+          <div className="flex justify-between">
+            <dt style={{ color: "var(--sd-muted)" }}>Buyer paid</dt>
+            <dd className="num">{money(order.total_price)}</dd>
           </div>
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-muted-foreground">Order Total:</span>
-            <span className="font-bold text-neon-green">
-              ${Number(order.total_price).toFixed(2)}
-            </span>
+          <div className="flex justify-between">
+            <dt style={{ color: "var(--sd-muted)" }}>You get, after the 5% fee</dt>
+            <dd className="num" style={{ color: "var(--sd-money)" }}>
+              {money(order.net_earnings ?? Number(order.total_price) * 0.95)}
+            </dd>
           </div>
-          <div className="flex justify-between items-center text-xs border-t border-cyber-border/40 pt-2">
-            <span className="text-muted-foreground">Your Net Payout (after 5% fee):</span>
-            <span className="font-bold text-neon-green">
-              ${Number(order.net_earnings || order.total_price * 0.95).toFixed(2)}
-            </span>
+          <div className="flex justify-between border-t pt-2" style={{ borderColor: "var(--sd-line)" }}>
+            <dt style={{ color: "var(--sd-muted)" }}>Escrow</dt>
+            <dd>{ESCROW[order.escrow_status] || order.escrow_status || "—"}</dd>
           </div>
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-muted-foreground">Escrow Status:</span>
-            <span className="font-medium text-neon-blue capitalize">
-              🔒 {order.escrow_status || "held"}
-            </span>
-          </div>
-        </div>
+        </dl>
 
-        {/* Fulfilled View */}
         {isFulfilled ? (
           <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-neon-green/5 border border-neon-green/20 flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-neon-green shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <p className="font-bold text-foreground">Order has been dispatched</p>
-                <p className="text-muted-foreground mt-0.5">
-                  The buyer has received the keys. Escrow is currently held pending buyer confirmation.
-                </p>
-              </div>
-            </div>
+            <p className="text-sm" style={{ color: "var(--sd-muted)" }}>
+              Delivered. The money stays in escrow until the buyer confirms the key works.
+            </p>
 
             {order.delivery_data?.keys && order.delivery_data.keys.length > 0 && (
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">
-                  Delivered Keys:
-                </label>
-                <div className="mt-1 space-y-1.5 max-h-40 overflow-y-auto">
+                <p className="sd-field-label">Delivered keys</p>
+                <div className="max-h-40 space-y-1.5 overflow-y-auto">
                   {order.delivery_data.keys.map((k: string, idx: number) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-cyber-card border border-cyber-border font-mono text-xs"
+                      className="sd-well flex items-center justify-between px-3 py-2.5 font-mono text-xs"
                     >
-                      <span>{k}</span>
+                      <span className="truncate">{k}</span>
                       <button
+                        type="button"
                         onClick={() => copyToClipboard(k)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="sd-btn-ghost sd-btn-sm"
+                        aria-label="Copy key"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
@@ -175,51 +152,45 @@ export function OrderFulfilmentDialog({
             )}
           </div>
         ) : (
-          /* Fulfilment Input Form */
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-foreground">
-                Enter License Key(s) / Access Details to Dispatch:
+              <label htmlFor="deliver-keys" className="sd-field-label">
+                Key or access details
               </label>
               <Textarea
+                id="deliver-keys"
                 rows={3}
                 value={keysInput}
                 onChange={(e) => setKeysInput(e.target.value)}
-                placeholder="XXXXX-XXXXX-XXXXX-XXXXX&#10;(one key per line for multiple quantities)"
-                className="mt-1 font-mono text-xs"
+                placeholder="One key per line if the order has more than one"
+                className="font-mono text-xs"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-foreground">
-                Redemption Instructions / Note (Optional):
+              <label htmlFor="deliver-note" className="sd-field-label">
+                Note for the buyer
               </label>
               <Textarea
+                id="deliver-note"
                 rows={2}
                 value={deliveryNote}
                 onChange={(e) => setDeliveryNote(e.target.value)}
-                placeholder="e.g. Redeem on Steam > Games > Activate a Product on Steam"
-                className="mt-1 text-xs"
+                placeholder="How to redeem it, for example where to enter the key"
+                className="text-sm"
               />
+              <p className="sd-field-help">Optional.</p>
             </div>
 
-            <Button
+            <button
+              type="button"
               onClick={handleDeliver}
               disabled={isSubmitting || !keysInput.trim()}
-              className="w-full bg-neon-green text-black hover:bg-neon-green/90 font-bold"
+              className="sd-btn-primary w-full"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Dispatching Keys to Buyer...
-                </>
-              ) : (
-                <>
-                  <Truck className="w-4 h-4 mr-2" />
-                  Dispatch & Fulfill Order
-                </>
-              )}
-            </Button>
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSubmitting ? "Delivering…" : "Deliver to buyer"}
+            </button>
           </div>
         )}
       </DialogContent>

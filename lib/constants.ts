@@ -121,12 +121,12 @@ export const MOCK_LISTINGS: Array<{
 }> = [];
 
 export const MOCK_CATEGORIES = [
-  { name: "Digital Keys", slug: "digital-keys", icon: "🔑", description: "Activation keys for apps, software, games, and subscriptions" },
-  { name: "Digital Apps", slug: "digital-apps", icon: "📱", description: "Apps, tools, subscriptions, and digital downloads" },
-  { name: "Vouchers", slug: "vouchers", icon: "🎟️", description: "Digital vouchers, prepaid codes, and wallet credits" },
-  { name: "Digital Credits", slug: "digital-credits", icon: "💳", description: "Wallet credits, top-ups, and virtual balances" },
-  { name: "Accounts", slug: "accounts", icon: "👤", description: "Premium digital accounts and profiles" },
-  { name: "Digital Services", slug: "digital-services", icon: "🚀", description: "Setup, activation, and account support services" },
+  { name: "Digital Keys", slug: "digital-keys", description: "Activation keys for apps, software, games, and subscriptions" },
+  { name: "Digital Apps", slug: "digital-apps", description: "Apps, tools, subscriptions, and digital downloads" },
+  { name: "Vouchers", slug: "vouchers", description: "Digital vouchers, prepaid codes, and wallet credits" },
+  { name: "Digital Credits", slug: "digital-credits", description: "Wallet credits, top-ups, and virtual balances" },
+  { name: "Accounts", slug: "accounts", description: "Premium digital accounts and profiles" },
+  { name: "Digital Services", slug: "digital-services", description: "Setup, activation, and account support services" },
 ];
 
 export const TRUST_BADGES = [

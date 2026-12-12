@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 
 type SortOption = "popular" | "price_asc" | "price_desc" | "newest";
 type ViewMode = "grid" | "list";
@@ -300,7 +301,7 @@ export default function MarketplaceClient({
                             : "text-muted-foreground hover:text-foreground hover:bg-white/5"
                         )}
                       >
-                        <span>{cat.icon}</span>
+                        <CategoryIcon slug={cat.slug} size={16} className="shrink-0" />
                         <span className="truncate">{cat.name}</span>
                       </Button>
                     ))}

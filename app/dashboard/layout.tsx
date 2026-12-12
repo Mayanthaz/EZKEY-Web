@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import "./dashboard.css";
 
 function DashboardLayoutFallback() {
   return (
-    <div className="flex min-h-screen bg-cyber-dark pt-16 lg:pt-[4.5rem]">
-      <div className="hidden lg:flex w-64 border-r border-cyber-border bg-cyber-darker/50 p-4 animate-pulse" />
-      <main className="flex-1 p-6 lg:p-8 animate-pulse space-y-4">
-        <div className="h-8 w-48 rounded-lg bg-cyber-card" />
-        <div className="h-40 rounded-xl bg-cyber-card" />
+    <div className="sd flex min-h-screen pt-16 lg:pt-[4.5rem]">
+      <div className="hidden w-[232px] border-r lg:block" style={{ borderColor: "var(--sd-edge)" }} />
+      <main className="flex-1 space-y-6 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        <span className="sd-bar block" style={{ width: 160, height: 32 }} />
+        <div className="sd-panel" style={{ height: 140 }} />
       </main>
     </div>
   );
