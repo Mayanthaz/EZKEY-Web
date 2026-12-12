@@ -37,9 +37,9 @@ type ViewMode = "grid" | "list";
 
 type Props = {
   listings: MarketListing[];
-  initialQuery: string;
-  initialCategory: string | null;
-  initialPlatform: string | null;
+  initialQuery?: string;
+  initialCategory?: string | null;
+  initialPlatform?: string | null;
 };
 
 const platformLabel = (platform: string) =>
@@ -47,9 +47,9 @@ const platformLabel = (platform: string) =>
 
 export default function MarketplaceClient({
   listings,
-  initialQuery,
-  initialCategory,
-  initialPlatform,
+  initialQuery = "",
+  initialCategory = null,
+  initialPlatform = null,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -99,6 +99,7 @@ export default function MarketplaceClient({
         (l) =>
           l.title.toLowerCase().includes(q) ||
           l.category_name.toLowerCase().includes(q) ||
+          l.seller_name.toLowerCase().includes(q) ||
           platformLabel(l.platform).toLowerCase().includes(q) ||
           l.tags.some((t) => t.toLowerCase().includes(q))
       );
@@ -127,7 +128,9 @@ export default function MarketplaceClient({
         results.sort((a, b) => b.sold_count - a.sold_count);
         break;
       case "newest":
-        results.sort((a, b) => b.created_at.localeCompare(a.created_at));
+        results.sort((a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
         break;
     }
 
@@ -258,10 +261,10 @@ export default function MarketplaceClient({
           </div>
         </div>
 
-        <div className="flex gap-6">
+        <div className="flex flex-col lg:flex-row gap-6">
           {/* Filters Sidebar */}
           {showFilters && (
-            <div className="hidden lg:block w-64 shrink-0">
+            <div className="w-full lg:w-64 shrink-0">
               <div className="glass-card p-5 sticky top-24 space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-sm font-semibold">Filters</h3>

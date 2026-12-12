@@ -9,6 +9,7 @@ export type MarketListing = {
     platform: string;
     category_slug: string;
     category_name: string;
+    seller_id?: string;
     seller_name: string;
     seller_rating: number;
     seller_avatar: string;
@@ -35,7 +36,7 @@ function sanitize(q: string) {
 
 const SELECT = `
   id, title, slug, price, original_price, platform, thumbnail_url,
-  stock_count, sold_count, featured, delivery_type, tags, created_at,
+  stock_count, sold_count, featured, delivery_type, tags, created_at, seller_id,
   category:categories!inner(slug, name),
   seller:profiles!listings_seller_id_fkey(username, display_name, avatar_url, rating)
 `;
@@ -51,6 +52,7 @@ function toMarketListing(row: any): MarketListing {
         platform: row.platform ?? "other",
         category_slug: row.category?.slug ?? "",
         category_name: row.category?.name ?? "",
+        seller_id: row.seller_id ?? undefined,
         seller_name: row.seller?.display_name || row.seller?.username || "Seller",
         seller_rating: Number(row.seller?.rating ?? 0),
         seller_avatar: row.seller?.avatar_url ?? "",
@@ -100,4 +102,33 @@ export async function getListingBySlug(slug: string): Promise<MarketListing | nu
         .eq("status", "active")
         .maybeSingle();
     return data ? toMarketListing(data) : null;
+}
+
+export type ListingReview = {
+    id: string;
+    reviewer_name: string;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+};
+
+export async function getListingReviews(listingId: string): Promise<ListingReview[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+        .from("reviews")
+        .select("id, rating, comment, created_at, reviewer:profiles!reviewer_id(username, display_name)")
+        .eq("listing_id", listingId)
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+    if (error || !data) return [];
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return data.map((row: any) => ({
+        id: row.id,
+        reviewer_name: row.reviewer?.display_name || row.reviewer?.username || "Buyer",
+        rating: Number(row.rating),
+        comment: row.comment ?? null,
+        created_at: row.created_at,
+    }));
 }

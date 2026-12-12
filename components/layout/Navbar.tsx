@@ -5,8 +5,10 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
+  ShoppingBag,
   ShoppingCart,
-  Bell,
+  MessageSquare,
+  BellRing,
   Menu,
   X,
   Gamepad2,
@@ -15,7 +17,7 @@ import {
   ChevronDown,
   Zap,
   Settings,
-  MessageSquare,
+  MessagesSquare,
 } from "lucide-react";
 import { NAV_LINKS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
@@ -40,22 +42,41 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+
+
+// Shared look for the navbar's cart / messages / notifications buttons.
+const NAV_ICON_BUTTON =
+  "group relative flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground " +
+  "transition-all duration-200 hover:bg-white/[0.07] hover:text-foreground " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-purple/50 " +
+  "active:scale-95";
+const NAV_ICON =
+  "h-[21px] w-[21px] transition-colors duration-200 group-hover:text-neon-purple";
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const router = useRouter();
   const isSeller = useSellerAccess();
+  // Cart is not wired up yet; the badge only shows once this is above 0.
+  const cartCount = 0;
   // Approved sellers see a link to their dashboard instead of "Become a Seller".
   const navLinks = NAV_LINKS.map((link) =>
     isSeller && link.href === "/become-a-seller"
       ? { label: "Seller Dashboard", href: "/dashboard/seller" }
       : link
   );
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    setMobileMenuOpen(false);
+    router.push(q ? `/marketplace?q=${encodeURIComponent(q)}` : "/marketplace");
+  };
 
   const supabase = useMemo(() => (hasEnvVars ? createClient() : null), []);
 
@@ -137,84 +158,85 @@ export default function Navbar() {
           </div>
 
           {/* Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-md mx-6">
+          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-md mx-6">
             <div className="relative w-full group">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground
                                group-focus-within:text-neon-purple transition-colors duration-300 pointer-events-none" />
               <input
-                type="text"
+                type="search"
                 placeholder="Search apps, vouchers, keys..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 bg-white/[0.04] border border-white/[0.08] rounded-xl
+                aria-label="Search marketplace"
+                className="w-full pl-11 pr-9 py-3 bg-white/[0.04] border border-white/[0.08] rounded-xl
                          text-base text-foreground placeholder:text-muted-foreground/50
                          focus:outline-none focus:border-neon-purple/50 focus:ring-1 focus:ring-neon-purple/20
                          focus:bg-white/[0.06] transition-all duration-300"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
                   className="absolute right-3 top-1/2 -translate-y-1/2"
                 >
                   <X className="w-4 h-4 text-muted-foreground hover:text-foreground" />
                 </button>
               )}
             </div>
-          </div>
+          </form>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-1.5">
-            {/* Cart */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon" style={{ width: 44, height: 44 }}
-                  onClick={handleCartClick}
-                  className="relative text-muted-foreground hover:text-foreground hover:bg-white/[0.05] rounded-xl"
-                >
-                  <ShoppingCart className="w-6 h-6" />
-                  <Badge className="absolute -top-0.5 -right-0.5 h-5 w-5 p-0 flex items-center justify-center text-xs bg-neon-purple text-white border-0">
-                    0
-                  </Badge>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Cart</TooltipContent>
-            </Tooltip>
+          <div className="flex items-center gap-2">
+            {/* Icon group: cart, chat, notifications */}
+            <div className="flex items-center gap-0.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1 backdrop-blur-xl">
+              {/* Cart */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={handleCartClick}
+                    aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}
+                    className={NAV_ICON_BUTTON}
+                  >
+                    <ShoppingBag className={NAV_ICON} strokeWidth={1.75} />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue text-[10px] font-bold leading-[18px] text-center text-white ring-2 ring-cyber-dark">
+                        {cartCount > 99 ? "99+" : cartCount}
+                      </span>
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Cart</TooltipContent>
+              </Tooltip>
+
+              {user && (
+                <>
+                  {/* Chat */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link href="/chat" aria-label="Messages" className={NAV_ICON_BUTTON}>
+                        <MessagesSquare className={NAV_ICON} strokeWidth={1.75} />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">Messages</TooltipContent>
+                  </Tooltip>
+
+                  {/* Notifications */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" aria-label="Notifications" className={NAV_ICON_BUTTON}>
+                        <BellRing className={NAV_ICON} strokeWidth={1.75} />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">Notifications</TooltipContent>
+                  </Tooltip>
+                </>
+              )}
+            </div>
 
             {user ? (
               <>
-                {/* Chat */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon" style={{ width: 44, height: 44 }}
-                      asChild
-                      className="text-muted-foreground hover:text-foreground hover:bg-white/5 rounded-xl"
-                    >
-                      <Link href="/chat" aria-label="Chat">
-                        <MessageSquare className="w-6 h-6" />
-                      </Link>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">Chat</TooltipContent>
-                </Tooltip>
-
-                {/* Notifications */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon" style={{ width: 44, height: 44 }}
-                      className="text-muted-foreground hover:text-foreground hover:bg-white/5 rounded-xl"
-                    >
-                      <Bell className="w-6 h-6" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">Notifications</TooltipContent>
-                </Tooltip>
-
                 {/* Profile Dropdown */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -292,7 +314,7 @@ export default function Navbar() {
             )}
 
             {/* Mobile Menu via Sheet */}
-            <Sheet>
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button
                   variant="ghost"
@@ -316,18 +338,21 @@ export default function Navbar() {
                   </SheetTitle>
                 </SheetHeader>
 
-                <div className="px-4 py-3 border-b border-white/[0.06]">
+                <form onSubmit={handleSearch} className="px-4 py-3 border-b border-white/[0.06]">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                     <input
-                      type="text"
+                      type="search"
                       placeholder="Search..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Search marketplace"
                       className="w-full pl-10 pr-4 py-2.5 bg-cyber-card/60 border border-white/[0.08] rounded-xl
                                text-base text-foreground placeholder:text-muted-foreground/50
                                focus:outline-none focus:border-neon-purple/50"
                     />
                   </div>
-                </div>
+                </form>
 
                 <nav className="px-4 py-4 space-y-1">
                   {navLinks.map((link) => (
