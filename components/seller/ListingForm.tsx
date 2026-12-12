@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save, Loader2, Sparkles, DollarSign, Info } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { PageHeader, money } from "@/components/seller/dashboard-kit";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -130,8 +130,8 @@ export function ListingForm({ initialData, isEditing = false }: ListingFormProps
 
       toast.success(
         isEditing
-          ? "Listing updated successfully!"
-          : "Listing created and published to marketplace!"
+          ? "Changes saved"
+          : "Listing created"
       );
       router.push("/dashboard/seller/listings");
       router.refresh();
@@ -142,278 +142,282 @@ export function ListingForm({ initialData, isEditing = false }: ListingFormProps
     }
   };
 
+  const deliveryModes = [
+    {
+      id: "instant" as const,
+      title: "Instant key",
+      desc: "Sell keys you store in your encrypted vault. Add them now or later.",
+    },
+    {
+      id: "manual" as const,
+      title: "Manual delivery",
+      desc: "You send the buyer their item yourself after each order.",
+    },
+    {
+      id: "service" as const,
+      title: "Service",
+      desc: "You do the work for the buyer, such as an account setup.",
+    },
+  ];
+
   return (
-    <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
-      {/* Header */}
-      <div>
-        <Link
-          href="/dashboard/seller/listings"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to My Listings
-        </Link>
-        <h1 className="font-display text-2xl font-bold">
-          {isEditing ? "Edit Product Listing" : "Create New Product Listing"}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {isEditing
-            ? "Update pricing, description, delivery mode and media assets."
-            : "Publish a new digital asset or activation key to the EZKEY marketplace."}
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} className="max-w-[1040px]">
+      <PageHeader
+        title={isEditing ? "Edit listing" : "New listing"}
+        subtitle={
+          isEditing
+            ? "Change the details, price, delivery or images."
+            : "Fill in the details buyers see, set your price, and choose how you deliver."
+        }
+        back={
+          <Link
+            href="/dashboard/seller/listings"
+            className="mb-3 inline-flex items-center gap-1.5 text-[13px] transition-colors hover:text-white"
+            style={{ color: "var(--sd-faint)" }}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Listings
+          </Link>
+        }
+      />
 
-      {/* Basic Information */}
-      <div className="glass-card p-6 space-y-5">
-        <h2 className="font-display text-sm font-semibold flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-neon-purple" />
-          General Details
-        </h2>
-
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground">
-            Listing Title <span className="text-red-400">*</span>
-          </label>
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Cyberpunk 2077 Ultimate Edition - Steam Key"
-            required
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Category</label>
-            <Select value={categorySlug} onValueChange={setCategorySlug}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                {MOCK_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat.slug} value={cat.slug}>
-                    {cat.icon} {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Platform</label>
-            <Select value={platform} onValueChange={setPlatform}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select platform" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(PLATFORM_LABELS).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground">
-            Full Description <span className="text-red-400">*</span>
-          </label>
-          <Textarea
-            rows={5}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Provide comprehensive details about redemption steps, system requirements, or digital activation..."
-            required
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-foreground">
-            Short Summary / Tagline{" "}
-            <span className="text-muted-foreground font-normal">(optional)</span>
-          </label>
-          <Input
-            value={shortDescription}
-            onChange={(e) => setShortDescription(e.target.value)}
-            placeholder="e.g. Global activation key with instant delivery"
-          />
-        </div>
-      </div>
-
-      {/* Pricing & Fee Breakdown */}
-      <div className="glass-card p-6 space-y-5">
-        <h2 className="font-display text-sm font-semibold flex items-center gap-2">
-          <DollarSign className="w-4 h-4 text-neon-green" />
-          Pricing & Platform Fee
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">
-              Selling Price (USD) <span className="text-red-400">*</span>
-            </label>
-            <Input
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="29.99"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">
-              Original / Compare Price (USD){" "}
-              <span className="text-muted-foreground font-normal">(optional strike-through)</span>
-            </label>
-            <Input
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={originalPrice}
-              onChange={(e) => setOriginalPrice(e.target.value)}
-              placeholder="59.99"
-            />
-          </div>
-        </div>
-
-        {/* Live fee breakdown card */}
-        <div className="p-4 rounded-xl bg-white/[0.02] border border-cyber-border space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Buyer Checkout Total:</span>
-            <span className="font-semibold text-foreground">${parsedPrice.toFixed(2)}</span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground flex items-center gap-1">
-              EZKEY Escrow Platform Fee (5%):
-              <Info className="w-3 h-3 text-muted-foreground opacity-60" />
-            </span>
-            <span className="font-mono text-muted-foreground">-${platformFee.toFixed(2)}</span>
-          </div>
-          <div className="border-t border-cyber-border/40 pt-2 flex items-center justify-between text-sm font-semibold">
-            <span className="text-neon-green">Your Net Earnings Per Sale:</span>
-            <span className="font-display text-base text-neon-green">
-              ${sellerEarnings.toFixed(2)}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Delivery Configuration */}
-      <div className="glass-card p-6 space-y-5">
-        <h2 className="font-display text-sm font-semibold">Delivery Mode & Key Vault</h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              id: "instant",
-              title: "⚡ Instant Key Delivery",
-              desc: "Auto-dispatches license keys from your vault upon buyer payment",
-            },
-            {
-              id: "manual",
-              title: "📦 Manual Fulfilment",
-              desc: "You deliver custom credentials or assets after each order",
-            },
-            {
-              id: "service",
-              title: "🛠️ Digital Service",
-              desc: "Account boosting or tailored on-demand delivery",
-            },
-          ].map((mode) => (
-            <div
-              key={mode.id}
-              onClick={() => setDeliveryType(mode.id as any)}
-              className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
-                deliveryType === mode.id
-                  ? "border-neon-purple bg-neon-purple/10 text-foreground"
-                  : "border-cyber-border hover:border-white/20 bg-white/[0.01]"
-              }`}
-            >
-              <p className="text-sm font-bold">{mode.title}</p>
-              <p className="text-xs text-muted-foreground mt-1">{mode.desc}</p>
-            </div>
-          ))}
-        </div>
-
-        {deliveryType === "instant" && !isEditing && (
-          <div className="space-y-2 p-4 rounded-xl bg-neon-purple/5 border border-neon-purple/20">
-            <label className="text-xs font-semibold text-foreground">
-              Initial License Keys (Optional - paste one per line):
-            </label>
-            <Textarea
-              rows={4}
-              value={initialKeys}
-              onChange={(e) => setInitialKeys(e.target.value)}
-              placeholder="XXXXX-XXXXX-XXXXX-XXXXX&#10;YYYYY-YYYYY-YYYYY-YYYYY"
-              className="font-mono text-xs"
-            />
-            <p className="text-[11px] text-muted-foreground">
-              You can also add or manage keys anytime using the Key Vault button on your listings page.
+      <div className="mt-6">
+        {/* Details */}
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Details</h2>
+            <p className="sd-section-desc">
+              The title and description buyers read before they buy. Include the region and
+              how to redeem.
             </p>
           </div>
-        )}
+          <div className="sd-panel sd-light space-y-4 p-5">
+            <div>
+              <label htmlFor="title" className="sd-field-label">Title</label>
+              <Input
+                id="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Product name, edition and platform"
+                required
+              />
+            </div>
 
-        {isEditing && (
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Listing Visibility</label>
-            <Select value={status} onValueChange={(v) => setStatus(v as any)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">Active (Visible in Marketplace)</SelectItem>
-                <SelectItem value="paused">Paused (Temporarily Hidden)</SelectItem>
-                <SelectItem value="draft">Draft (Unpublished)</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="sd-field-label">Category</label>
+                <Select value={categorySlug} onValueChange={setCategorySlug}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a category" />
+                  </SelectTrigger>
+                  <SelectContent className="sd-light">
+                    {MOCK_CATEGORIES.map((cat) => (
+                      <SelectItem key={cat.slug} value={cat.slug}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="sd-field-label">Platform</label>
+                <Select value={platform} onValueChange={setPlatform}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a platform" />
+                  </SelectTrigger>
+                  <SelectContent className="sd-light">
+                    {Object.entries(PLATFORM_LABELS).map(([key, label]) => (
+                      <SelectItem key={key} value={key}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="description" className="sd-field-label">Description</label>
+              <Textarea
+                id="description"
+                rows={5}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What the buyer gets, the region it works in, and the steps to redeem it"
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="short-description" className="sd-field-label">Short summary</label>
+              <Input
+                id="short-description"
+                value={shortDescription}
+                onChange={(e) => setShortDescription(e.target.value)}
+                placeholder="One line shown under the title"
+              />
+              <p className="sd-field-help">Optional.</p>
+            </div>
           </div>
-        )}
+        </section>
+
+        {/* Price */}
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Price</h2>
+            <p className="sd-section-desc">
+              EZKEY keeps 5% of each sale. The rest reaches your balance once the buyer
+              confirms the key works.
+            </p>
+          </div>
+          <div className="sd-panel sd-light space-y-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="price" className="sd-field-label">Price (USD)</label>
+                <Input
+                  id="price"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="num"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="original-price" className="sd-field-label">Was price (USD)</label>
+                <Input
+                  id="original-price"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={originalPrice}
+                  onChange={(e) => setOriginalPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="num"
+                />
+                <p className="sd-field-help">Optional. Shown crossed out next to your price.</p>
+              </div>
+            </div>
+
+            <dl className="sd-well space-y-2 p-4 text-sm">
+              <div className="flex justify-between">
+                <dt style={{ color: "var(--sd-muted)" }}>Buyer pays</dt>
+                <dd className="num">{money(parsedPrice)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt style={{ color: "var(--sd-muted)" }}>EZKEY fee (5%)</dt>
+                <dd className="num" style={{ color: "var(--sd-muted)" }}>
+                  {money(-platformFee)}
+                </dd>
+              </div>
+              <div
+                className="flex justify-between border-t pt-2 font-medium"
+                style={{ borderColor: "var(--sd-line)" }}
+              >
+                <dt>You get per sale</dt>
+                <dd
+                  className="num"
+                  style={{ color: sellerEarnings > 0 ? "var(--sd-money)" : "var(--sd-faint)" }}
+                >
+                  {money(sellerEarnings)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        {/* Delivery */}
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Delivery</h2>
+            <p className="sd-section-desc">How the buyer receives what they paid for.</p>
+          </div>
+          <div className="sd-panel sd-light space-y-4 p-5">
+            <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Delivery">
+              {deliveryModes.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={deliveryType === mode.id}
+                  onClick={() => setDeliveryType(mode.id)}
+                  className="sd-option"
+                >
+                  <span className="block text-sm font-medium">{mode.title}</span>
+                  <span className="sd-meta mt-1 block">{mode.desc}</span>
+                </button>
+              ))}
+            </div>
+
+            {deliveryType === "instant" && !isEditing && (
+              <div>
+                <label htmlFor="initial-keys" className="sd-field-label">Keys</label>
+                <Textarea
+                  id="initial-keys"
+                  rows={4}
+                  value={initialKeys}
+                  onChange={(e) => setInitialKeys(e.target.value)}
+                  placeholder="Paste one key per line"
+                  className="font-mono text-xs"
+                />
+                <p className="sd-field-help">
+                  Optional. Each key is encrypted when saved. You can add more later from
+                  Listings, under Keys.
+                </p>
+              </div>
+            )}
+
+            {isEditing && (
+              <div>
+                <label className="sd-field-label">Visibility</label>
+                <Select value={status} onValueChange={(v) => setStatus(v as any)}>
+                  <SelectTrigger className="sm:max-w-xs">
+                    <SelectValue placeholder="Choose visibility" />
+                  </SelectTrigger>
+                  <SelectContent className="sd-light">
+                    <SelectItem value="active">Live</SelectItem>
+                    <SelectItem value="paused">Paused (hidden for now)</SelectItem>
+                    <SelectItem value="draft">Draft (not published)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Images */}
+        <section className="sd-section">
+          <div>
+            <h2 className="sd-section-title">Images</h2>
+            <p className="sd-section-desc">
+              At least one. The first image is the cover buyers see in the marketplace.
+            </p>
+          </div>
+          <div className="sd-panel sd-light p-5">
+            <ImageUploadZone images={images} onChange={setImages} maxImages={6} />
+          </div>
+        </section>
       </div>
 
-      {/* Internal Image Upload System */}
-      <div className="glass-card p-6 space-y-4">
-        <h2 className="font-display text-sm font-semibold">
-          Product Media & Cover Photo <span className="text-red-400">*</span>
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Uploaded directly to the internal server. The first image will be used as the marketplace cover thumbnail.
-        </p>
-
-        <ImageUploadZone images={images} onChange={setImages} maxImages={6} />
-      </div>
-
-      {/* Submit Button */}
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <Button
+      <div
+        className="flex items-center justify-end gap-2 border-t pt-6"
+        style={{ borderColor: "var(--sd-edge)" }}
+      >
+        <button
           type="button"
-          variant="outline"
+          className="sd-btn"
           onClick={() => router.push("/dashboard/seller/listings")}
           disabled={isSubmitting}
         >
           Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="bg-neon-purple hover:bg-neon-purple/90 text-white font-semibold px-6"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Saving to Internal Server...
-            </>
-          ) : (
-            <>
-              <Save className="w-4 h-4 mr-2" />
-              {isEditing ? "Save Changes" : "Publish Listing"}
-            </>
-          )}
-        </Button>
+        </button>
+        <button type="submit" className="sd-btn-primary" disabled={isSubmitting}>
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Publish listing"}
+        </button>
       </div>
     </form>
   );

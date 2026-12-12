@@ -8,7 +8,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -17,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DollarSign, Wallet, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { MIN_PAYOUT, money } from "@/components/seller/dashboard-kit";
 import { toast } from "sonner";
 import { payoutRequestSchema } from "@/lib/validations/seller";
 
@@ -94,110 +94,98 @@ export function RequestPayoutDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sd-light bg-white backdrop-blur-none sm:max-w-md">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-neon-green/10 border border-neon-green/20 text-neon-green">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg">Request Funds Withdrawal</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Available to withdraw:{" "}
-                <strong className="text-neon-green font-mono">
-                  ${availableBalance.toFixed(2)}
-                </strong>
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-lg font-semibold">Request a payout</DialogTitle>
+          <DialogDescription className="text-[13px]" style={{ color: "var(--sd-muted)" }}>
+            You have <span className="num" style={{ color: "var(--sd-money)" }}>{money(availableBalance)}</span> available.
+          </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          {/* Amount */}
-          <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <label className="text-xs font-semibold text-foreground">
-                Withdrawal Amount (USD)
+        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <label htmlFor="payout-amount" className="sd-field-label mb-0">
+                Amount (USD)
               </label>
               <button
                 type="button"
                 onClick={handleMaxClick}
-                className="text-xs text-neon-purple hover:underline"
+                className="text-[13px] underline-offset-2 hover:underline"
+                style={{ color: "var(--sd-muted)" }}
               >
-                Withdraw Max
+                Use full balance
               </button>
             </div>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-semibold">
+              <span
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-sm"
+                style={{ color: "var(--sd-faint)" }}
+              >
                 $
               </span>
               <Input
+                id="payout-amount"
                 type="number"
                 step="0.01"
-                min="10"
+                min={MIN_PAYOUT}
                 max={availableBalance}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="100.00"
-                className="pl-7"
+                placeholder="0.00"
+                className="num pl-7"
                 required
               />
             </div>
-            <p className="text-[11px] text-muted-foreground">Minimum withdrawal: $10.00</p>
+            <p className="sd-field-help">Minimum {money(MIN_PAYOUT)}.</p>
           </div>
 
-          {/* Method */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">Payout Method</label>
+          <div>
+            <label className="sd-field-label">Method</label>
             <Select value={method} onValueChange={(v) => setMethod(v as any)}>
               <SelectTrigger>
-                <SelectValue placeholder="Select method" />
+                <SelectValue placeholder="Choose a method" />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="stripe">Stripe Direct Connect</SelectItem>
-                <SelectItem value="paypal">PayPal Balance</SelectItem>
-                <SelectItem value="bank_transfer">Wire / Bank Transfer</SelectItem>
+              <SelectContent className="sd-light">
+                <SelectItem value="stripe">Stripe</SelectItem>
+                <SelectItem value="paypal">PayPal</SelectItem>
+                <SelectItem value="bank_transfer">Bank transfer</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {/* Destination */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-foreground">
+          <div>
+            <label htmlFor="payout-destination" className="sd-field-label">
               {method === "paypal"
-                ? "PayPal Email Address"
+                ? "PayPal email"
                 : method === "stripe"
-                ? "Stripe Account ID or Connected Email"
-                : "Bank Account Details / IBAN"}
+                ? "Stripe account ID or email"
+                : "Bank details"}
             </label>
             <Input
+              id="payout-destination"
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
               placeholder={
                 method === "paypal"
-                  ? "seller@example.com"
+                  ? "The email on your PayPal account"
                   : method === "stripe"
-                  ? "acct_1NZ4xxxxxx or email"
-                  : "Routing # + Account #"
+                  ? "Starts with acct_, or your Stripe email"
+                  : "Account holder, IBAN or account number, SWIFT"
               }
               required
             />
+            <p className="sd-field-help">Stored encrypted, and shown masked in your payout history.</p>
           </div>
 
-          <Button
+          <button
             type="submit"
-            disabled={isSubmitting || availableBalance < 10}
-            className="w-full bg-neon-purple text-white hover:bg-neon-purple/90 font-semibold"
+            disabled={isSubmitting || availableBalance < MIN_PAYOUT}
+            className="sd-btn-primary w-full"
           >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Submitting Withdrawal...
-              </>
-            ) : (
-              "Submit Payout Request"
-            )}
-          </Button>
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? "Sending request…" : "Request payout"}
+          </button>
         </form>
       </DialogContent>
     </Dialog>
