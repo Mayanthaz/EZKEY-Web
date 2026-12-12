@@ -157,7 +157,7 @@ export default function MarketplaceClient({
     priceRange[1] < maxPrice;
 
   return (
-    <div className="pt-24 pb-16 bg-cyber-dark min-h-screen">
+    <div className="pt-24 pb-16 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
         {/* Header */}
         <div className="mb-8">

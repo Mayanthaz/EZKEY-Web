@@ -54,7 +54,7 @@ async function ListingContent({
 
   if (!listing) {
     return (
-      <div className="pt-32 pb-20 bg-cyber-dark min-h-screen">
+      <div className="pt-32 pb-20 ez-soft bg-cyber-dark min-h-screen">
         <div className="section-container text-center">
           <Gamepad2 className="w-20 h-20 text-cyber-border mx-auto mb-6" />
           <h1 className="font-display text-2xl font-bold mb-3">
@@ -88,7 +88,7 @@ async function ListingContent({
     : 0;
 
   return (
-    <div className="pt-24 pb-20 bg-cyber-dark min-h-screen">
+    <div className="pt-24 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-8">

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function CategoriesPage() {
   return (
-    <div className="pt-24 pb-20 bg-cyber-dark min-h-screen">
+    <div className="pt-24 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
         <div className="mb-12">
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-2">

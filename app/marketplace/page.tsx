@@ -30,7 +30,7 @@ async function MarketplaceData({ searchParams }: Props) {
 
 export default function MarketplacePage(props: Props) {
   return (
-    <Suspense fallback={<div className="pt-24 min-h-screen bg-cyber-dark" />}>
+    <Suspense fallback={<div className="ez-soft pt-24 min-h-screen bg-cyber-dark" />}>
       <MarketplaceData {...props} />
     </Suspense>
   );
