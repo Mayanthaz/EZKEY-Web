@@ -5,11 +5,14 @@ import static com.ezkey.admin.AdminDataClient.enc;
 import com.ezkey.didit.DiditService;
 import com.ezkey.seller.auth.SellerAuthService;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -143,7 +146,24 @@ public class AdminApiController {
       query.append("&role=eq.").append(requireIn(role, ROLES, "role"));
     }
     appendSearch(query, q, "username", "display_name");
-    return paged("profiles", query.toString(), page, pageSize);
+    Map<String, Object> out = paged("profiles", query.toString(), page, pageSize);
+
+    // Emails live in Supabase Auth, not profiles: attach them to this page's rows.
+    JsonNode rows = (JsonNode) out.get("rows");
+    List<String> ids = new ArrayList<>();
+    rows.forEach(r -> ids.add(r.path("id").asText()));
+    Map<String, String> emails = data.emailsFor(ids);
+    rows.forEach(r -> {
+      if (r instanceof ObjectNode row) {
+        String email = emails.get(row.path("id").asText());
+        if (email != null) {
+          row.put("email", email);
+        } else {
+          row.putNull("email");
+        }
+      }
+    });
+    return out;
   }
 
   @PatchMapping("/users/{id}")

@@ -97,11 +97,11 @@ export function ImageUploadZone({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         onClick={() => !isUploading && fileInputRef.current?.click()}
-        className={`relative border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all ${
+        className={`relative cursor-pointer rounded-xl border border-dashed p-6 text-center transition-colors sm:p-8 ${
           isDragging
-            ? "border-neon-purple bg-neon-purple/10"
-            : "border-cyber-border hover:border-neon-purple/40 hover:bg-white/[0.02]"
-        } ${isUploading ? "opacity-60 cursor-not-allowed" : ""}`}
+            ? "border-[color:var(--sd-text)] bg-[color:var(--sd-raised)]"
+            : "border-[color:var(--sd-control)] hover:border-[color:var(--sd-faint)] hover:bg-[color:var(--sd-raised)]"
+        } ${isUploading ? "cursor-not-allowed opacity-60" : ""}`}
       >
         <input
           ref={fileInputRef}
@@ -113,21 +113,17 @@ export function ImageUploadZone({
         />
 
         <div className="flex flex-col items-center justify-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-neon-purple/10 border border-neon-purple/20 flex items-center justify-center text-neon-purple">
-            {isUploading ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
-            ) : (
-              <Upload className="w-6 h-6" />
-            )}
-          </div>
+          {isUploading ? (
+            <Loader2 className="h-5 w-5 animate-spin" style={{ color: "var(--sd-muted)" }} />
+          ) : (
+            <Upload className="h-5 w-5" style={{ color: "var(--sd-muted)" }} />
+          )}
           <div>
-            <p className="text-sm font-semibold text-foreground">
-              {isUploading
-                ? "Processing image on internal server..."
-                : "Click or drag & drop product image"}
+            <p className="text-sm font-medium">
+              {isUploading ? "Uploading…" : "Drop an image here, or click to choose one"}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Supports PNG, JPG, WEBP up to 5MB (Max {maxImages} images)
+            <p className="sd-meta mt-1">
+              PNG, JPG or WEBP, up to 5 MB each. Up to {maxImages} images.
             </p>
           </div>
         </div>
@@ -139,7 +135,8 @@ export function ImageUploadZone({
           {images.map((url, idx) => (
             <div
               key={url + idx}
-              className="group relative aspect-video sm:aspect-square rounded-xl border border-cyber-border bg-cyber-card overflow-hidden"
+              className="group relative aspect-video overflow-hidden rounded-lg sm:aspect-square"
+              style={{ background: "var(--sd-raised)" }}
             >
               <img
                 src={url}
@@ -151,7 +148,7 @@ export function ImageUploadZone({
                 }}
               />
               {idx === 0 && (
-                <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-neon-purple text-[10px] font-bold text-white uppercase tracking-wider shadow">
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-black/80 px-2 py-0.5 text-[11px] font-medium text-white">
                   Cover
                 </span>
               )}

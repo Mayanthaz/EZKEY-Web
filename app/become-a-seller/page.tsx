@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, ChevronDown, Headphones } from "lucide-react";
 import { BecomeSellerWizard } from "@/components/seller/BecomeSellerWizard";
+import "@/app/dashboard/dashboard.css";
+import { SellerAccessRedirect } from "@/components/seller/SellerAccessRedirect";
 
 export const metadata: Metadata = {
   title: "Merchant Application & KYC Verification | EZKEY Marketplace",
@@ -44,7 +46,8 @@ const faqs = [
 
 export default function BecomeSellerPage() {
   return (
-    <div className="bg-cyber-dark min-h-screen pt-24 pb-24">
+    <div className="sd-soft min-h-screen bg-[var(--sd-ground)] pt-24 pb-24 text-white">
+      <SellerAccessRedirect />
       <div className="section-container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted-foreground">

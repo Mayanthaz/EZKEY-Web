@@ -96,8 +96,10 @@ export default function RootLayout({
               (which would make mobile browsers zoom out). Unlike overflow-hidden,
               clip keeps position: sticky working. */}
           <main className="min-h-screen overflow-x-clip">{children}</main>
-          <HideOnAdmin>
+          <HideOnAdmin alsoHideOn={["/dashboard"]}>
             <Footer />
+          </HideOnAdmin>
+          <HideOnAdmin>
             <ChatbotFab />
           </HideOnAdmin>
           <Toaster richColors theme="dark" />

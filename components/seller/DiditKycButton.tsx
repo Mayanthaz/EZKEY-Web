@@ -192,12 +192,12 @@ export function DiditKycButton({ formId }: DiditKycButtonProps) {
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 text-left">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+          <div role="alert" className="flex items-start gap-2 max-w-md p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700 text-left">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
             <div className="leading-relaxed">
               {error}{" "}
               {error.toLowerCase().includes("log in") && (
-                <Link href="/auth/login" className="font-semibold text-neon-blue underline ml-1">
+                <Link href="/auth/login" className="font-semibold text-violet-700 underline ml-1">
                   Log in here
                 </Link>
               )}

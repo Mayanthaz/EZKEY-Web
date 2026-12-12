@@ -85,8 +85,8 @@ const DOCUMENT_LABELS: Record<string, string> = {
 };
 
 const inputClass =
-  "h-11 bg-white/[0.03] border-white/10 text-sm placeholder:text-muted-foreground/70 focus-visible:border-neon-purple focus-visible:ring-neon-purple/30";
-const errorInputClass = "border-red-500/60 focus-visible:border-red-400 focus-visible:ring-red-400/30";
+  "h-11 bg-white border-zinc-300 text-sm text-foreground placeholder:text-zinc-400 focus-visible:border-violet-500 focus-visible:ring-violet-500/30";
+const errorInputClass = "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/30";
 
 type FieldProps = {
   id: string;
@@ -104,14 +104,14 @@ function Field({ id, label, required, hint, error, className, children }: FieldP
       <label htmlFor={id} className="block text-sm font-medium text-foreground">
         {label}
         {required ? (
-          <span className="text-red-400" aria-hidden="true"> *</span>
+          <span className="text-red-600" aria-hidden="true"> *</span>
         ) : (
           <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
         )}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="flex items-center gap-1.5 text-xs text-red-400">
+        <p id={`${id}-error`} className="flex items-center gap-1.5 text-xs text-red-600">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           {error}
         </p>
@@ -267,10 +267,10 @@ export function BecomeSellerWizard() {
   return (
     <div
       ref={cardRef}
-      className="scroll-mt-28 overflow-hidden rounded-2xl border border-white/[0.08] bg-cyber-card"
+      className="form-surface-light scroll-mt-28 overflow-hidden rounded-2xl border border-zinc-200 bg-white text-foreground shadow-2xl shadow-black/40"
     >
       {/* Progress stepper */}
-      <div className="border-b border-white/[0.06] px-5 py-5 sm:px-8">
+      <div className="border-b border-zinc-200 px-5 py-5 sm:px-8">
         <ol className="flex items-center gap-2 sm:gap-3">
           {STEPS.map((s, idx) => {
             const isActive = s.num === currentStep;
@@ -294,8 +294,8 @@ export function BecomeSellerWizard() {
                       isActive
                         ? "bg-neon-purple text-white"
                         : isDone
-                        ? "bg-neon-green/15 text-neon-green"
-                        : "bg-white/[0.06] text-muted-foreground"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-zinc-100 text-muted-foreground"
                     )}
                   >
                     {isDone ? <Check className="h-4 w-4 stroke-[3]" /> : s.num}
@@ -317,7 +317,7 @@ export function BecomeSellerWizard() {
                     aria-hidden="true"
                     className={cn(
                       "h-px flex-1 min-w-4",
-                      s.num < furthestStep ? "bg-neon-purple/50" : "bg-white/10"
+                      s.num < furthestStep ? "bg-violet-400" : "bg-zinc-200"
                     )}
                   />
                 )}
@@ -347,7 +347,7 @@ export function BecomeSellerWizard() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Start over
@@ -449,10 +449,10 @@ export function BecomeSellerWizard() {
 
               <Field id="seller_type" label="Selling as" required hint="Individuals are fully supported.">
                 <Select value={sellerType} onValueChange={setSellerType}>
-                  <SelectTrigger id="seller_type" className={cn(inputClass, "w-full")}>
+                  <SelectTrigger id="seller_type" className={cn(inputClass, "w-full dark:bg-white dark:hover:bg-zinc-50")}>
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="form-surface-light">
                     <SelectItem value="individual">Individual</SelectItem>
                     <SelectItem value="registered_business">Registered business</SelectItem>
                   </SelectContent>
@@ -464,7 +464,7 @@ export function BecomeSellerWizard() {
             <fieldset className="space-y-3 pt-1">
               <legend className="flex w-full items-baseline justify-between text-sm font-medium text-foreground">
                 <span>
-                  What will you sell?<span className="text-red-400" aria-hidden="true"> *</span>
+                  What will you sell?<span className="text-red-600" aria-hidden="true"> *</span>
                 </span>
                 <span className="text-xs font-normal text-muted-foreground">
                   {selectedCategories.length} selected
@@ -481,8 +481,8 @@ export function BecomeSellerWizard() {
                       className={cn(
                         "relative flex cursor-pointer select-none items-start gap-3 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neon-purple/50",
                         isChecked
-                          ? "border-neon-purple/70 bg-neon-purple/[0.08]"
-                          : "border-white/10 bg-white/[0.02] hover:border-white/20"
+                          ? "border-violet-500 bg-violet-50"
+                          : "border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50"
                       )}
                     >
                       <input
@@ -497,7 +497,7 @@ export function BecomeSellerWizard() {
                       <Icon
                         className={cn(
                           "mt-0.5 h-4 w-4 shrink-0",
-                          isChecked ? "text-neon-purple" : "text-muted-foreground"
+                          isChecked ? "text-violet-600" : "text-muted-foreground"
                         )}
                       />
                       <span className="min-w-0 flex-1">
@@ -508,7 +508,7 @@ export function BecomeSellerWizard() {
                         aria-hidden="true"
                         className={cn(
                           "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                          isChecked ? "border-neon-purple bg-neon-purple text-white" : "border-white/20"
+                          isChecked ? "border-violet-600 bg-violet-600 text-white" : "border-zinc-300 bg-white"
                         )}
                       >
                         {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
@@ -518,7 +518,7 @@ export function BecomeSellerWizard() {
                 })}
               </div>
               {errorFor("category-0") && (
-                <p className="flex items-center gap-1.5 text-xs text-red-400">
+                <p className="flex items-center gap-1.5 text-xs text-red-600">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   {errorFor("category-0")}
                 </p>
@@ -547,16 +547,16 @@ export function BecomeSellerWizard() {
                   value={dateOfBirth}
                   onChange={(e) => setDateOfBirth(e.target.value)}
                   aria-invalid={!!errorFor("date_of_birth")}
-                  className={cn(inputClass, "[color-scheme:dark]", errorFor("date_of_birth") && errorInputClass)}
+                  className={cn(inputClass, "[color-scheme:light]", errorFor("date_of_birth") && errorInputClass)}
                 />
               </Field>
 
               <Field id="document_type" label="ID document you will scan" required hint="Have it with you for the last step.">
                 <Select value={documentType} onValueChange={setDocumentType}>
-                  <SelectTrigger id="document_type" className={cn(inputClass, "w-full")}>
+                  <SelectTrigger id="document_type" className={cn(inputClass, "w-full dark:bg-white dark:hover:bg-zinc-50")}>
                     <SelectValue placeholder="Select ID document" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="form-surface-light">
                     <SelectItem value="national_id">National ID card (NIC)</SelectItem>
                     <SelectItem value="driving_license">Driver&apos;s license</SelectItem>
                     <SelectItem value="passport">Passport</SelectItem>
@@ -631,14 +631,14 @@ export function BecomeSellerWizard() {
                 placeholder="Describe where your keys come from, how you stock them and how buyers receive them."
                 aria-invalid={!!errorFor("delivery_plan")}
                 className={cn(
-                  "bg-white/[0.03] border-white/10 text-sm placeholder:text-muted-foreground/70 focus-visible:border-neon-purple focus-visible:ring-neon-purple/30",
+                  "bg-white border-zinc-300 text-sm text-foreground placeholder:text-zinc-400 focus-visible:border-violet-500 focus-visible:ring-violet-500/30",
                   errorFor("delivery_plan") && errorInputClass
                 )}
               />
             </Field>
           </section>
 
-          <div className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4 text-sm">
+          <div className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm">
             <Camera className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p className="leading-relaxed text-muted-foreground">
               <span className="font-medium text-foreground">Next up: a quick camera check.</span>{" "}
@@ -655,10 +655,10 @@ export function BecomeSellerWizard() {
             <div className="grid gap-5 sm:grid-cols-2">
               <Field id="payout_method" label="Payout method" required>
                 <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-                  <SelectTrigger id="payout_method" className={cn(inputClass, "w-full")}>
+                  <SelectTrigger id="payout_method" className={cn(inputClass, "w-full dark:bg-white dark:hover:bg-zinc-50")}>
                     <SelectValue placeholder="Select payout method" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="form-surface-light">
                     <SelectItem value="bank_transfer">Bank wire / ACH</SelectItem>
                     <SelectItem value="paypal">PayPal</SelectItem>
                     <SelectItem value="stripe">Stripe Connect</SelectItem>
@@ -703,7 +703,7 @@ export function BecomeSellerWizard() {
           {/* Review */}
           <section className="space-y-4">
             <SectionTitle>Check your details</SectionTitle>
-            <dl className="grid gap-px overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.06] sm:grid-cols-2">
+            <dl className="grid gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 sm:grid-cols-2">
               {[
                 {
                   term: "Applicant",
@@ -734,7 +734,7 @@ export function BecomeSellerWizard() {
               ].map((row) => (
                 <div
                   key={row.term}
-                  className="flex items-start justify-between gap-3 bg-cyber-card p-4"
+                  className="flex items-start justify-between gap-3 bg-white p-4"
                 >
                   <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{row.term}</dt>
@@ -747,7 +747,7 @@ export function BecomeSellerWizard() {
                     <button
                       type="button"
                       onClick={() => goToStep(row.step)}
-                      className="shrink-0 text-xs font-medium text-neon-purple hover:underline"
+                      className="shrink-0 text-xs font-medium text-violet-600 hover:underline"
                     >
                       Edit
                     </button>
@@ -764,7 +764,7 @@ export function BecomeSellerWizard() {
               <button
                 type="button"
                 onClick={handleSelectAllRules}
-                className="text-xs font-medium text-neon-purple hover:underline"
+                className="text-xs font-medium text-violet-600 hover:underline"
               >
                 {allRulesAccepted ? "Clear all" : "Accept all"}
               </button>
@@ -772,14 +772,14 @@ export function BecomeSellerWizard() {
             <div
               id="rules"
               tabIndex={-1}
-              className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] focus:outline-none"
+              className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 focus:outline-none"
             >
               {SELLER_RULES.map((rule) => {
                 const isChecked = acceptedRules.includes(rule);
                 return (
                   <label
                     key={rule}
-                    className="flex cursor-pointer select-none items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-white/[0.02]"
+                    className="flex cursor-pointer select-none items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-zinc-50"
                   >
                     <input
                       type="checkbox"
@@ -802,7 +802,7 @@ export function BecomeSellerWizard() {
           </fieldset>
 
           {/* KYC consent */}
-          <label className="flex cursor-pointer select-none items-start gap-3 rounded-xl border border-white/[0.08] p-4 text-sm">
+          <label className="flex cursor-pointer select-none items-start gap-3 rounded-xl border border-zinc-200 p-4 text-sm">
             <input
               id="kyc_consent"
               type="checkbox"
@@ -821,7 +821,7 @@ export function BecomeSellerWizard() {
 
           {/* What is left before submitting */}
           {missingItems.length > 0 ? (
-            <div className="rounded-xl bg-white/[0.03] p-4">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <p className="text-sm font-medium text-foreground">
                 {missingItems.length === 1 ? "1 thing left" : `${missingItems.length} things left`} before you can verify
               </p>
@@ -831,18 +831,18 @@ export function BecomeSellerWizard() {
                     <button
                       type="button"
                       onClick={() => jumpToMissing(item.step, item.id)}
-                      className="rounded-md bg-white/[0.05] px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-white/[0.09] hover:text-foreground"
+                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground"
                     >
                       {item.label}
-                      {item.step !== currentStep && <span className="text-muted-foreground/70"> · step {item.step}</span>}
+                      {item.step !== currentStep && <span className="text-zinc-400"> · step {item.step}</span>}
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-xl bg-neon-green/[0.07] p-4 text-sm">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-neon-green" />
+            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <p className="leading-relaxed text-muted-foreground">
                 <span className="font-medium text-foreground">Everything is filled in.</span>{" "}
                 Starting verification opens Didit&apos;s camera check. It usually takes 2 to 5 minutes, then an
@@ -854,7 +854,7 @@ export function BecomeSellerWizard() {
       </form>
 
       {/* Action bar */}
-      <div className="flex flex-col-reverse gap-3 border-t border-white/[0.06] bg-white/[0.015] px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-8">
+      <div className="flex flex-col-reverse gap-3 border-t border-zinc-200 bg-zinc-50 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-8">
         <div>
           {currentStep > 1 && (
             <Button
@@ -880,7 +880,7 @@ export function BecomeSellerWizard() {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             {currentErrorCount > 0 && (
-              <p className="text-xs text-red-400" role="status">
+              <p className="text-xs text-red-600" role="status">
                 {currentErrorCount === 1 ? "1 field needs attention" : `${currentErrorCount} fields need attention`} above.
               </p>
             )}

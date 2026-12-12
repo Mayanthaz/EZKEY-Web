@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import {
   Zap,
   Shield,
@@ -82,7 +83,7 @@ export default function HomePage() {
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16
                           animate-slide-up" style={{ animationDelay: "0.2s" }}>
-              <Button asChild className="btn-neon border-0 text-base !px-8 !py-4 group h-auto w-full sm:w-auto">
+              <Button asChild className="btn-neon border-0 !rounded-full text-base !px-9 !py-4 group h-auto w-full sm:w-auto">
                 <Link href="/marketplace">
                   <span className="relative z-10 flex items-center gap-2">
                     <ShoppingBag className="w-5 h-5" />
@@ -91,7 +92,7 @@ export default function HomePage() {
                   </span>
                 </Link>
               </Button>
-              <Button variant="outline" asChild className="btn-ghost-neon border-white/10 text-base !px-8 !py-4 h-auto group w-full sm:w-auto">
+              <Button variant="outline" asChild className="btn-ghost-neon !rounded-full !border-white/15 !bg-white/[0.06] text-base !px-9 !py-4 h-auto group w-full sm:w-auto">
                 <Link href="/become-a-seller">
                   Become a Seller
                   <ChevronRight className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" />
@@ -140,8 +141,8 @@ export default function HomePage() {
                 className="glass-card p-5 text-center group transition-all duration-500 hover:-translate-y-1"
                 style={{ animationDelay: `${i * 0.1}s` }}
               >
-                <div className="text-4xl mb-3 transition-transform duration-500 group-hover:scale-110">
-                  {cat.icon}
+                <div className="mb-3 flex justify-center transition-transform duration-500 group-hover:scale-110">
+                  <CategoryIcon slug={cat.slug} size={36} />
                 </div>
                 <h3 className="text-sm font-semibold mb-1 group-hover:text-neon-purple transition-colors">
                   {cat.name}
