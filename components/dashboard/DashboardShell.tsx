@@ -30,6 +30,7 @@ const sellerLinks = [
   { href: "/dashboard/seller", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/seller/listings", label: "Listings", icon: ShoppingBag },
   { href: "/dashboard/seller/orders", label: "Orders", icon: Package },
+  { href: "/dashboard/seller/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/seller/payouts", label: "Payouts", icon: Wallet },
   { href: "/dashboard/seller/settings", label: "Settings", icon: Settings },
 ];
@@ -48,7 +49,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const navLinks = isSellerRoute ? sellerLinks : buyerLinks;
 
   return (
-    <div className={cn("sd flex min-h-screen pt-16 lg:pt-[4.5rem]", isSellerRoute && "sd-soft")}>
+    <div className="sd sd-soft ez-soft flex min-h-screen pt-16 lg:pt-[4.5rem]">
       {/* Sidebar: on the page ground, divided by one rule */}
       <aside
         className={cn(

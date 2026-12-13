@@ -2,7 +2,7 @@
 // (no generateStaticParams), which cacheComponents requires inside <Suspense>.
 export default function ListingLoading() {
   return (
-    <div className="pt-32 pb-20 bg-cyber-dark min-h-screen">
+    <div className="pt-32 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container animate-pulse grid lg:grid-cols-2 gap-8">
         <div className="aspect-video rounded-2xl bg-cyber-card" />
         <div className="space-y-4">

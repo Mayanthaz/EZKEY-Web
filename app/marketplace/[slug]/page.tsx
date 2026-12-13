@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   Gamepad2,
@@ -14,7 +15,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { PLATFORM_LABELS } from "@/lib/constants";
-import { getListingBySlug, getListings } from "@/lib/listings";
+import { getListingBySlug, getListings, getListingReviews } from "@/lib/listings";
+import { timeAgo } from "@/lib/utils";
 import ProductActions from "@/components/marketplace/ProductActions";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
@@ -41,7 +43,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ListingPage({
+async function ListingContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -51,7 +53,7 @@ export default async function ListingPage({
 
   if (!listing) {
     return (
-      <div className="pt-32 pb-20 bg-cyber-dark min-h-screen">
+      <div className="pt-32 pb-20 ez-soft bg-cyber-dark min-h-screen">
         <div className="section-container text-center">
           <Gamepad2 className="w-20 h-20 text-cyber-border mx-auto mb-6" />
           <h1 className="font-display text-2xl font-bold mb-3">
@@ -74,12 +76,20 @@ export default async function ListingPage({
     .filter((l) => l.id !== listing.id)
     .slice(0, 4);
 
+  const isDbListing = "seller_id" in listing && typeof listing.seller_id === "string";
+  const reviews = isDbListing ? await getListingReviews(listing.id) : [];
+  const reviewCount = reviews.length;
+  const averageRating =
+    reviewCount > 0
+      ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
+      : listing.seller_rating;
+
   const discountPercent = listing.original_price
     ? Math.round((1 - listing.price / listing.original_price) * 100)
     : 0;
 
   return (
-    <div className="pt-24 pb-20 bg-cyber-dark min-h-screen">
+    <div className="pt-24 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-8">
@@ -175,7 +185,7 @@ export default async function ListingPage({
                       <Star
                         key={star}
                         className={`w-4 h-4 ${
-                          star <= Math.round(listing.seller_rating)
+                          star <= Math.round(averageRating)
                             ? "text-yellow-400 fill-yellow-400"
                             : "text-cyber-border"
                         }`}
@@ -183,70 +193,54 @@ export default async function ListingPage({
                     ))}
                   </div>
                   <span className="text-sm text-muted-foreground">
-                    {listing.seller_rating} ({listing.sold_count} reviews)
+                    {averageRating} ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
                   </span>
                 </div>
               </div>
 
-              {/* Sample reviews */}
-              <div className="space-y-4">
-                {[
-                  {
-                    name: "Alex G.",
-                    rating: 5,
-                    date: "2 days ago",
-                    comment: "Got my key instantly! Works perfectly. Great seller!",
-                  },
-                  {
-                    name: "Sarah M.",
-                    rating: 5,
-                    date: "1 week ago",
-                    comment:
-                      "Best price I could find anywhere. Delivery was instant and key activated without issues.",
-                  },
-                  {
-                    name: "Jordan K.",
-                    rating: 4,
-                    date: "2 weeks ago",
-                    comment:
-                      "Good deal, key worked fine. Would buy again from this seller.",
-                  },
-                ].map((review, i) => (
-                  <div
-                    key={i}
-                    className="p-4 bg-cyber-surface/50 border border-cyber-border/50 rounded-xl"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-neon-purple/60 to-neon-blue/60 flex items-center justify-center text-xs font-bold text-white">
-                          {review.name[0]}
+              {reviews.length > 0 ? (
+                <div className="space-y-4">
+                  {reviews.map((review) => (
+                    <div
+                      key={review.id}
+                      className="p-4 bg-cyber-surface/50 border border-cyber-border/50 rounded-xl"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-neon-purple/60 to-neon-blue/60 flex items-center justify-center text-xs font-bold text-white">
+                            {review.reviewer_name[0]?.toUpperCase() || "B"}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{review.reviewer_name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {timeAgo(review.created_at)}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium">{review.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {review.date}
-                          </p>
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`w-3 h-3 ${
+                                star <= review.rating
+                                  ? "text-yellow-400 fill-yellow-400"
+                                  : "text-cyber-border"
+                              }`}
+                            />
+                          ))}
                         </div>
                       </div>
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`w-3 h-3 ${
-                              star <= review.rating
-                                ? "text-yellow-400 fill-yellow-400"
-                                : "text-cyber-border"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      {review.comment && (
+                        <p className="text-sm text-muted-foreground">{review.comment}</p>
+                      )}
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      {review.comment}
-                    </p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-6">
+                  No customer reviews yet.
+                </p>
+              )}
             </div>
           </div>
 
@@ -335,7 +329,16 @@ export default async function ListingPage({
               </div>
 
               {/* Auth-gated Action Buttons */}
-              <ProductActions listingSlug={listing.slug} stockCount={listing.stock_count} />
+              <ProductActions
+                listingSlug={listing.slug}
+                stockCount={listing.stock_count}
+                listingId={listing.id}
+                sellerId={
+                  "seller_id" in listing && typeof listing.seller_id === "string"
+                    ? listing.seller_id
+                    : undefined
+                }
+              />
 
               {/* Trust indicators */}
               <div className="space-y-3 pt-4 border-t border-cyber-border">
@@ -418,5 +421,17 @@ export default async function ListingPage({
         )}
       </div>
     </div>
+  );
+}
+
+export default function ListingPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="pt-32 pb-20 bg-cyber-dark min-h-screen" />}>
+      <ListingContent params={params} />
+    </Suspense>
   );
 }
