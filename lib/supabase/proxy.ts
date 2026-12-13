@@ -7,7 +7,9 @@ function isProtectedPath(pathname: string) {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/protected") ||
     pathname === "/cart" ||
-    pathname.startsWith("/cart/")
+    pathname.startsWith("/cart/") ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/payment")
   );
 }
 

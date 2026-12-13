@@ -237,7 +237,7 @@ public class SellerListingService {
     data.insert("listing_keys", rows);
   }
 
-  static String keyContext(String listingId) {
+  public static String keyContext(String listingId) {
     return "listing_key:" + listingId;
   }
 
@@ -254,7 +254,7 @@ public class SellerListingService {
   }
 
   /** Same mask as the keys route: {@code ABCD-••••-••••-WXYZ}, short keys fully hidden. */
-  static String maskKey(String key) {
+  public static String maskKey(String key) {
     if (key.length() > 8) {
       return key.substring(0, 4) + "-••••-••••-" + key.substring(key.length() - 4);
     }

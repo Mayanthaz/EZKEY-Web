@@ -25,7 +25,15 @@ public class SellerRateLimiter {
     /** Payout requests. */
     PAYOUT(5, Duration.ofHours(1)),
     /** Starting or checking KYC. */
-    KYC(10, Duration.ofHours(1));
+    KYC(10, Duration.ofHours(1)),
+    /** Starting a PayHere checkout (creates an order and reserves stock). */
+    CHECKOUT(10, Duration.ofMinutes(10)),
+    /** Reading or cancelling one's own checkout order. */
+    CHECKOUT_STATUS(60, Duration.ofMinutes(1)),
+    /** Reading one's own orders and delivered keys. */
+    BUYER_ORDERS(60, Duration.ofMinutes(1)),
+    /** PayHere notifications with a bad signature, per remote address. */
+    PAYHERE_BAD_SIGNATURE(20, Duration.ofMinutes(10));
 
     final int max;
     final long windowMillis;
@@ -59,6 +67,17 @@ public class SellerRateLimiter {
     long retryAfter = tryAcquire(limit, subject);
     if (retryAfter > 0) {
       throw new RateLimitedException(retryAfter);
+    }
+  }
+
+  /** True when {@code subject} has used up {@code limit} in the current window. Counts nothing. */
+  public boolean isExhausted(Limit limit, String subject) {
+    Window w = windows.get(limit.name() + ":" + subject);
+    if (w == null) {
+      return false;
+    }
+    synchronized (w) {
+      return clock.getAsLong() - w.start < limit.windowMillis && w.count >= limit.max;
     }
   }
 

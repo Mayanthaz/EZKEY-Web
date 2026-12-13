@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
         // Seller identity verification (Didit) and Didit's webhook.
         { source: "/api/kyc/:path*", destination: `${backend}/api/kyc/:path*` },
         { source: "/api/webhooks/didit", destination: `${backend}/api/webhooks/didit` },
+        // Buyer checkout (PayHere) and PayHere's server-to-server payment notification.
+        { source: "/api/checkout/:path*", destination: `${backend}/api/checkout/:path*` },
+        { source: "/api/webhooks/payhere", destination: `${backend}/api/webhooks/payhere` },
+        // Buyer orders and delivered keys / accounts (decrypted from the seller's vault).
+        { source: "/api/buyer/:path*", destination: `${backend}/api/buyer/:path*` },
         // Listing images uploaded by sellers. Next.js only serves public/ files that existed
         // at build time, so images uploaded later are served by the backend.
         { source: "/uploads/:path*", destination: `${backend}/uploads/:path*` },

@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import { CheckoutDialog } from "@/components/buyer/CheckoutDialog";
 import { isPurchasable } from "@/lib/buyer";
 import { addToCart } from "@/lib/cart";
 import { errorMessage } from "@/lib/disputes";
@@ -26,7 +25,6 @@ export default function ProductActions({
   stockCount,
   listingId,
   sellerId,
-  title,
   price,
 }: ProductActionsProps) {
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -94,7 +92,8 @@ export default function ProductActions({
       });
       return;
     }
-    setCheckoutOpen(true);
+    // Checkout runs on its own page (PayHere), which reserves stock and hands off to the gateway.
+    router.push(`/checkout/${encodeURIComponent(listingSlug)}`);
   };
 
   const handleAddToCart = async () => {
@@ -172,16 +171,6 @@ export default function ProductActions({
 
   return (
     <div className="space-y-3">
-      {listingId && price !== undefined && (
-        <CheckoutDialog
-          open={checkoutOpen}
-          onOpenChange={setCheckoutOpen}
-          listingId={listingId}
-          title={title ?? "This product"}
-          price={price}
-          stockCount={stockCount}
-        />
-      )}
       {/* Primary Actions: Buy Now & Add to Cart */}
       <div className="flex flex-col sm:flex-row gap-2.5">
         <button

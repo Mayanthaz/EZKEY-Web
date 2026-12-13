@@ -44,6 +44,40 @@ ezkey:
     # Where listing images are saved. Empty = public/uploads/listings of the Next.js project.
     upload-dir: ${SELLER_UPLOAD_DIR:}
 
+  payhere:
+    # sandbox or live. Sandbox: sandbox.payhere.lk, live: www.payhere.lk.
+    mode: ${PAYHERE_MODE:sandbox}
+    merchant-id: ${PAYHERE_MERCHANT_ID:}
+    # Secret for the registered domain/app (PayHere > Integrations). Never sent to the browser.
+    merchant-secret: ${PAYHERE_MERCHANT_SECRET:}
+    # Optional: Merchant API key (PayHere > Settings > API Keys). When set, every successful
+    # notification is double-checked with PayHere's Retrieval API before an order is marked paid.
+    app-id: ${PAYHERE_APP_ID:}
+    app-secret: ${PAYHERE_APP_SECRET:}
+    # Public URL PayHere posts payment results to. Default: NEXT_PUBLIC_SITE_URL + /api/webhooks/payhere.
+    # PayHere cannot reach localhost; use a tunnel (cloudflared/ngrok) while testing locally.
+    notify-url: ${PAYHERE_NOTIFY_URL:}
+    # Currencies accepted for checkout (must be enabled on the PayHere account).
+    allowed-currencies: ${PAYHERE_ALLOWED_CURRENCIES:LKR,USD}
+    # Unpaid orders older than this are cancelled and their stock is released.
+    order-expiry-minutes: ${PAYHERE_ORDER_EXPIRY_MINUTES:30}
+    # A buyer may have at most this many unpaid orders at once.
+    max-pending-orders-per-buyer: ${PAYHERE_MAX_PENDING_ORDERS:3}
+  # Payment receipt emails (SMTP). Nothing is sent until SMTP_HOST and MAIL_FROM are set.
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    security: ${SMTP_SECURITY:starttls}
+    from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:EZKEY}
+    reply-to: ${MAIL_REPLY_TO:}
+    time-zone: ${MAIL_TIME_ZONE:Asia/Colombo}
+    company-name: ${COMPANY_NAME:EZKEY Marketplace}
+    company-address: ${COMPANY_ADDRESS:}
+    company-registration-no: ${COMPANY_REGISTRATION_NO:}
+
 logging:
   level:
     com.ezkey: INFO

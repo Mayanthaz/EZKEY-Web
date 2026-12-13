@@ -42,6 +42,7 @@ async function loadStore(rawHandle: string): Promise<Store | null> {
     total_sales: mock.reduce((sum, l) => sum + l.sold_count, 0),
     listings: mock.map((l) => ({
       ...l,
+      currency: "USD",
       store_name: l.seller_name,
       created_at: "",
     })),

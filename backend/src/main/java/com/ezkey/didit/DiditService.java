@@ -94,6 +94,23 @@ public class DiditService {
     return diditFetch("/v3/session/" + encode(sessionId) + "/decision/", "GET", null, DiditModels.DecisionResponse.class);
   }
 
+  /**
+   * Manually sets a session's status in Didit ({@code PATCH /v3/session/{id}/update-status/}), the
+   * API form of approving or declining an "In Review" session in the Didit console. Didit only
+   * answers with the session id; call {@link #retrieveDecision} for the new state.
+   *
+   * @param newStatus {@code "Approved"} or {@code "Declined"}
+   */
+  public void updateStatus(String sessionId, String newStatus, String comment) {
+    if (!"Approved".equals(newStatus) && !"Declined".equals(newStatus)) {
+      throw new IllegalArgumentException("newStatus must be Approved or Declined");
+    }
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("new_status", newStatus);
+    if (comment != null && !comment.isBlank()) body.put("comment", comment);
+    diditFetch("/v3/session/" + encode(sessionId) + "/update-status/", "PATCH", body, JsonNode.class);
+  }
+
   // ---- mappings ported verbatim from lib/didit.ts -------------------------
 
   public static String normalizeCountryToIso3(String country) {
