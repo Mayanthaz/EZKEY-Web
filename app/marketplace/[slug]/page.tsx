@@ -19,6 +19,7 @@ import {
 import { MOCK_LISTINGS, MOCK_REVIEWS, PLATFORM_LABELS } from "@/lib/constants";
 import { getListingBySlug, getListingReviews } from "@/lib/listings";
 import { timeAgo } from "@/lib/utils";
+import { storeHref, storeName } from "@/lib/store";
 import ProductActions from "@/components/marketplace/ProductActions";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
@@ -272,17 +273,25 @@ async function ListingContent({
               </h1>
 
               {/* Seller */}
-              <div className="flex items-center gap-3 p-3 bg-cyber-surface/50 border border-cyber-border/50 rounded-xl">
+              <Link
+                href={storeHref(listing)}
+                className="group/store flex items-center gap-3 p-3 bg-cyber-surface/50 border border-cyber-border/50 rounded-xl hover:border-neon-purple/40 transition-colors"
+              >
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-white font-bold">
-                  {listing.seller_name[0]}
+                  {storeName(listing)[0]}
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold">
-                      {listing.seller_name}
+                    <span className="text-sm font-semibold truncate group-hover/store:text-neon-purple transition-colors">
+                      {storeName(listing)}
                     </span>
-                    <BadgeCheck className="w-4 h-4 text-neon-blue" />
+                    <BadgeCheck className="w-4 h-4 text-neon-blue shrink-0" />
                   </div>
+                  {storeName(listing) !== listing.seller_name && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      Seller: {listing.seller_name}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 mt-0.5">
                     <div className="flex items-center gap-0.5">
                       <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
@@ -295,7 +304,11 @@ async function ListingContent({
                     </span>
                   </div>
                 </div>
-              </div>
+                <span className="text-xs text-neon-purple shrink-0 flex items-center gap-0.5">
+                  View store
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </Link>
 
               {/* Price */}
               <div className="space-y-2">

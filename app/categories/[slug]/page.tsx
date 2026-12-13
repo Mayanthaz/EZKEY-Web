@@ -6,6 +6,8 @@ import { MOCK_LISTINGS, MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { getListings } from "@/lib/listings";
+import StoreLink from "@/components/marketplace/StoreLink";
+import { storeName } from "@/lib/store";
 
 export function generateStaticParams() {
   return MOCK_CATEGORIES.map((category) => ({
@@ -137,9 +139,9 @@ async function CategoryContent({ params }: Props) {
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
-                        {listing.seller_name[0]}
+                        {storeName(listing)[0]}
                       </div>
-                      <span className="text-xs text-muted-foreground">{listing.seller_name}</span>
+                      <StoreLink listing={listing} className="text-xs text-muted-foreground" />
                       <BadgeCheck className="w-3 h-3 text-neon-blue" />
                     </div>
                     <div className="flex items-center gap-1">

@@ -12,6 +12,8 @@ export type MarketListing = {
     category_name: string;
     seller_id?: string;
     seller_name: string;
+    seller_username?: string;
+    store_name: string;
     seller_rating: number;
     seller_avatar: string;
     thumbnail_url: string;
@@ -56,6 +58,8 @@ function toMarketListing(row: any): MarketListing {
         category_name: row.category?.name ?? "",
         seller_id: row.seller_id ?? undefined,
         seller_name: row.seller?.display_name || row.seller?.username || "Seller",
+        seller_username: row.seller?.username ?? undefined,
+        store_name: row.seller?.display_name || row.seller?.username || "Seller",
         seller_rating: Number(row.seller?.rating ?? 0),
         seller_avatar: row.seller?.avatar_url ?? "",
         thumbnail_url: row.thumbnail_url ?? "",
@@ -92,7 +96,7 @@ export async function getListings(filters: ListingFilters = {}): Promise<MarketL
         console.error("getListings failed:", error.message);
         return [];
     }
-    return (data ?? []).map(toMarketListing);
+    return attachStoreNames((data ?? []).map(toMarketListing));
 }
 
 export async function getListingBySlug(slug: string): Promise<MarketListing | null> {
@@ -103,7 +107,91 @@ export async function getListingBySlug(slug: string): Promise<MarketListing | nu
         .eq("slug", slug)
         .eq("status", "active")
         .maybeSingle();
-    return data ? toMarketListing(data) : null;
+    if (!data) return null;
+    const [listing] = await attachStoreNames([toMarketListing(data)]);
+    return listing;
+}
+
+/**
+ * Fill in each listing's public store name from the seller_stores view
+ * (migration 011). If the view is missing or fails, listings keep the
+ * seller's profile name as the store name.
+ */
+async function attachStoreNames(listings: MarketListing[]): Promise<MarketListing[]> {
+    const ids = [...new Set(listings.map((l) => l.seller_id).filter((id): id is string => !!id))];
+    if (ids.length === 0) return listings;
+    const names = await getStoreNames(ids);
+    return listings.map((l) =>
+        l.seller_id && names.has(l.seller_id) ? { ...l, store_name: names.get(l.seller_id)! } : l
+    );
+}
+
+async function getStoreNames(sellerIds: string[]): Promise<Map<string, string>> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+        .from("seller_stores")
+        .select("seller_id, store_name")
+        .in("seller_id", sellerIds);
+    if (error) {
+        console.warn("seller_stores lookup failed:", error.message);
+        return new Map();
+    }
+    return new Map(
+        (data ?? [])
+            .filter((r) => r.store_name)
+            .map((r) => [r.seller_id as string, r.store_name as string])
+    );
+}
+
+export type Store = {
+    handle: string;
+    seller_id?: string;
+    store_name: string;
+    seller_name: string;
+    seller_avatar: string;
+    seller_rating: number;
+    bio: string;
+    joined_at?: string;
+    total_sales: number;
+    listings: MarketListing[];
+};
+
+/** A seller's storefront by username, with all their active listings. */
+export async function getStoreByUsername(username: string): Promise<Store | null> {
+    const supabase = await createClient();
+    const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url, bio, rating, total_sales, created_at")
+        .eq("username", username)
+        .maybeSingle();
+    if (error || !profile) return null;
+
+    const { data: rows, error: listingsError } = await supabase
+        .from("listings")
+        .select(SELECT)
+        .eq("seller_id", profile.id)
+        .eq("status", "active")
+        .order("sold_count", { ascending: false })
+        .limit(200);
+    if (listingsError) console.error("getStoreByUsername listings failed:", listingsError.message);
+
+    const sellerName = profile.display_name || profile.username;
+    const names = await getStoreNames([profile.id]);
+    const storeName = names.get(profile.id) ?? sellerName;
+    const listings = (rows ?? []).map((row) => ({ ...toMarketListing(row), store_name: storeName }));
+
+    return {
+        handle: profile.username,
+        seller_id: profile.id,
+        store_name: storeName,
+        seller_name: sellerName,
+        seller_avatar: profile.avatar_url ?? "",
+        seller_rating: Number(profile.rating ?? 0),
+        bio: profile.bio ?? "",
+        joined_at: profile.created_at,
+        total_sales: profile.total_sales ?? 0,
+        listings,
+    };
 }
 
 export type ListingReview = {
