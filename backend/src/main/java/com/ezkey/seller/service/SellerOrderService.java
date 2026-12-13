@@ -33,7 +33,7 @@ public class SellerOrderService {
   private static final String ORDER_SELECT =
       "id,order_number,seller_id,buyer_id,listing_id,quantity,unit_price,total_price,platform_fee,"
           + "status,delivery_data,created_at,"
-          + "listing:listings(title),buyer:profiles!buyer_id(username,display_name),"
+          + "listing:listings(title,delivery_type),buyer:profiles!buyer_id(username,display_name),"
           + "escrow:escrow_transactions(status)";
 
   private final SellerDataClient data;
@@ -68,6 +68,20 @@ public class SellerOrderService {
     }
     if (!DELIVERABLE.contains(Rows.text(order, "status"))) {
       throw new SellerException(409, "INVALID_STATE", "Order not in a deliverable state");
+    }
+    String deliveryType = Rows.text(order.path("listing"), "delivery_type", "manual");
+    if ("instant".equals(deliveryType)) {
+      // The vault delivers instant orders; a hand-typed key would bypass it and mark the
+      // reserved vault keys sold. If the vault was short, add keys and it delivers by itself.
+      throw new SellerException(409, "INSTANT_ORDER",
+          "This order is delivered automatically from your key vault. Add keys to the listing's"
+              + " vault and it will be delivered within a few minutes.");
+    }
+    int quantity = Math.max(1, Rows.integer(order, "quantity"));
+    long realKeys = keys == null ? 0 : keys.stream().filter(k -> k != null && !k.isBlank()).count();
+    if ("manual".equals(deliveryType) && realKeys < quantity) {
+      throw SellerException.badRequest(
+          "This order is for " + quantity + " item(s); enter " + quantity + " key(s) to deliver it.");
     }
 
     Map<String, Object> deliveryData = new LinkedHashMap<>();

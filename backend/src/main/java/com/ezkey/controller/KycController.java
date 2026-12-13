@@ -34,18 +34,21 @@ public class KycController {
   private final DiditService diditService;
   private final SellerVerificationService sellerVerificationService;
   private final ObjectMapper objectMapper;
+  private final com.ezkey.seller.security.SellerRateLimiter rateLimiter;
 
   public KycController(
       AppProperties props,
       SupabaseClient supabase,
       DiditService diditService,
       SellerVerificationService sellerVerificationService,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      com.ezkey.seller.security.SellerRateLimiter rateLimiter) {
     this.props = props;
     this.supabase = supabase;
     this.diditService = diditService;
     this.sellerVerificationService = sellerVerificationService;
     this.objectMapper = objectMapper;
+    this.rateLimiter = rateLimiter;
   }
 
   // -----------------------------------------------------------------------
@@ -62,6 +65,12 @@ public class KycController {
     SupabaseClient.SupabaseUser user = resolveUser(request);
     if (user == null) {
       return error(401, "Please log in or create an EZKEY account before starting KYC.");
+    }
+    // Each session is a paid Didit call: cap how often one account can start them.
+    try {
+      rateLimiter.check(com.ezkey.seller.security.SellerRateLimiter.Limit.KYC, user.id());
+    } catch (RuntimeException e) {
+      return error(429, "Too many verification attempts. Please wait an hour and try again.");
     }
 
     if (body == null) {
@@ -294,7 +303,6 @@ public class KycController {
   }
 
   private static String payoutMethodForDatabase(String payoutMethod) {
-    if ("paypal".equals(payoutMethod) || "stripe".equals(payoutMethod)) return payoutMethod;
     return "bank_transfer";
   }
 
@@ -313,9 +321,8 @@ public class KycController {
     return null;
   }
 
+  /** Local bank transfer is the only payout method; PayHere collects payments but cannot pay out. */
   private static String payoutFromDetails(JsonNode submittedDetails) {
-    String value = textField(submittedDetails, "payout_method");
-    if ("paypal".equals(value) || "stripe".equals(value)) return value;
     return "bank_transfer";
   }
 

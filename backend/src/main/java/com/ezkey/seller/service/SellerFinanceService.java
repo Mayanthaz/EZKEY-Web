@@ -40,12 +40,15 @@ public class SellerFinanceService {
   private final SellerDataClient data;
   private final SellerOrderService orders;
   private final KeyEncryptionService crypto;
+  private final SellerSettingsService settings;
 
   public SellerFinanceService(
-      SellerDataClient data, SellerOrderService orders, KeyEncryptionService crypto) {
+      SellerDataClient data, SellerOrderService orders, KeyEncryptionService crypto,
+      SellerSettingsService settings) {
     this.data = data;
     this.orders = orders;
     this.crypto = crypto;
+    this.settings = settings;
   }
 
   /** {@code getSellerPayouts}: balances plus the payout history. */
@@ -71,6 +74,22 @@ public class SellerFinanceService {
     crypto.requireConfigured(); // the destination is stored encrypted; check before moving money
     BigDecimal amount = Rows.cents(input.amount());
 
+    // Pay only to the bank account saved in Settings: a stolen session cannot redirect money
+    // to an account typed into the request.
+    String destination = settings.savedBankDetails(sellerId);
+    if (destination == null || destination.isBlank()) {
+      throw SellerException.badRequest(
+          "Add your bank details in Settings before requesting a payout.");
+    }
+    // Only money earned from completed sales can leave EZKEY. Balance added with Add funds
+    // (or refunds) can be spent on the marketplace but not cashed out.
+    BigDecimal withdrawable = withdrawable(sellerId);
+    if (amount.compareTo(withdrawable) > 0) {
+      throw SellerException.badRequest(String.format(
+          "Only $%.2f of your balance comes from completed sales and can be paid out.",
+          Rows.cents(withdrawable)));
+    }
+
     BigDecimal before = deduct(sellerId, amount);
 
     JsonNode inserted;
@@ -78,9 +97,8 @@ public class SellerFinanceService {
       Map<String, Object> row = new LinkedHashMap<>();
       row.put("seller_id", sellerId);
       row.put("amount", amount);
-      row.put("payment_method", input.method());
-      row.put("account_reference",
-          crypto.encrypt(input.destination(), destinationContext(sellerId)));
+      row.put("payment_method", "bank_transfer");
+      row.put("account_reference", crypto.encrypt(destination, destinationContext(sellerId)));
       row.put("status", "pending"); // waits for an admin to process it
       inserted = data.insert("withdrawals", row);
     } catch (RuntimeException e) {
@@ -186,6 +204,25 @@ public class SellerFinanceService {
       if (EARNED.contains(status)) earned = earned.add(net);
     }
     return new Totals(held, earned);
+  }
+
+  /** Net earnings of completed (released) sales minus payouts that were not rejected/cancelled. */
+  BigDecimal withdrawable(String sellerId) {
+    BigDecimal released = BigDecimal.ZERO;
+    for (JsonNode row : orders.moneyRows(sellerId)) {
+      if ("completed".equals(Rows.text(row, "status"))) {
+        released = released.add(SellerOrderService.netEarnings(row));
+      }
+    }
+    JsonNode paid = data.rows("withdrawals",
+        "select=amount,status&seller_id=eq." + sellerId + "&status=not.in.(rejected,cancelled)");
+    BigDecimal out = BigDecimal.ZERO;
+    if (paid != null) {
+      for (JsonNode row : paid) {
+        out = out.add(Rows.money(row, "amount"));
+      }
+    }
+    return released.subtract(out).max(BigDecimal.ZERO);
   }
 
   public static String destinationContext(String sellerId) {

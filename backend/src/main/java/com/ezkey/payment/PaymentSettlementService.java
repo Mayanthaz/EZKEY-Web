@@ -133,6 +133,47 @@ public class PaymentSettlementService {
     return outcome;
   }
 
+  /**
+   * An order that {@code place_order} already paid from the buyer's balance (order paid, escrow
+   * held): records the succeeded payment, which instant delivery requires, then delivers and
+   * emails the receipt exactly like a PayHere payment. Returns whether the key is delivered.
+   */
+  public boolean settleBalanceOrder(String orderId, BigDecimal amount, String currency) {
+    String id = SellerDataClient.uuid(orderId);
+    Map<String, Object> payment = new LinkedHashMap<>();
+    payment.put("order_id", id);
+    payment.put("amount", PayHereSigner.formatAmount(amount));
+    payment.put("currency", currency);
+    payment.put("payment_method", "balance");
+    payment.put("gateway", "balance");
+    payment.put("gateway_method", "EZKEY_BALANCE");
+    payment.put("status", "succeeded");
+    payment.put("transaction_ref", "BAL-" + id);
+    payment.put("paid_at", Instant.now().toString());
+    String paymentRowId;
+    try {
+      // Migration 021 writes this row inside place_order's transaction; older databases don't.
+      JsonNode existing = data.firstRow("payments",
+          "select=id&transaction_ref=eq." + SellerDataClient.enc("BAL-" + id));
+      if (existing != null) {
+        paymentRowId = Rows.text(existing, "id");
+      } else {
+        JsonNode inserted = data.insert("payments", payment);
+        JsonNode row = inserted != null && inserted.isArray() ? inserted.path(0) : inserted;
+        paymentRowId = Rows.text(row, "id");
+      }
+    } catch (RuntimeException e) {
+      // The money is already taken and the order is paid; the seller can still deliver by hand.
+      log.error("BALANCE PAYMENT NOT RECORDED for paid order {}: {}", id, e.getMessage());
+      return false;
+    }
+    boolean delivered = delivery.deliver(id) == InstantDeliveryService.Outcome.DELIVERED;
+    if (paymentRowId != null) {
+      receipts.sendSoon(paymentRowId);
+    }
+    return delivered;
+  }
+
   private PaidOutcome stateAfterRace(String orderId) {
     JsonNode fresh = order(orderId);
     return fresh != null && isPaidState(Rows.text(fresh, "status"))

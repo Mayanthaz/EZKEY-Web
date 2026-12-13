@@ -46,7 +46,8 @@ class PayHereNotifyServiceTest {
     settlement = mock(PaymentSettlementService.class);
     api = mock(PayHereApiClient.class);
     topUps = new WalletTopUpService(
-        props, data, mock(SellerRateLimiter.class), api, mock(CheckoutService.class));
+        props, data, mock(SellerRateLimiter.class), api, mock(CheckoutService.class),
+        mock(BillingDetailsStore.class));
     service = new PayHereNotifyService(props, data, settlement, api, topUps);
 
     when(settlement.order(ORDER)).thenReturn(json(

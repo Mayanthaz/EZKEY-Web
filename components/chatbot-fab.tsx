@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Send, X } from "lucide-react";
+import { Gamepad2, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -63,8 +63,8 @@ export default function ChatbotFab() {
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-neon-blue/20 flex items-center justify-center">
-                <Bot className="w-4 h-4 text-neon-blue" />
+              <div className="w-7 h-7 rounded-lg bg-neon-purple/20 flex items-center justify-center">
+                <Gamepad2 className="w-4 h-4 text-neon-purple" />
               </div>
               <p className="text-sm font-semibold text-foreground">Contact Support</p>
             </div>
@@ -120,11 +120,11 @@ export default function ChatbotFab() {
         title="Contact support"
         className="group relative block"
       >
-        <span className="absolute inset-0 rounded-full bg-neon-blue/30 blur-md opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
+        <span className="absolute inset-0 rounded-full bg-neon-purple/30 blur-md opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
         <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full border border-cyber-dark bg-neon-green animate-pulse" />
         <span className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-neon-green/20 animate-ping" />
-        <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-neon-blue/40 bg-cyber-card/90 text-neon-blue shadow-[0_0_24px_rgba(6,182,212,0.35)] backdrop-blur-xl transition-all duration-300 group-hover:-translate-y-0.5 group-hover:scale-105 group-hover:border-neon-blue/70 group-hover:text-white">
-          {isOpen ? <X className="h-5 w-5" /> : <Bot className="h-5 w-5" />}
+        <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-neon-purple/40 bg-cyber-card/90 text-neon-purple shadow-[0_0_24px_rgba(168,85,247,0.4)] backdrop-blur-xl transition-all duration-300 group-hover:-translate-y-0.5 group-hover:scale-105 group-hover:border-neon-purple/70 group-hover:text-neon-blue">
+          {isOpen ? <X className="h-5 w-5" /> : <Gamepad2 className="h-6 w-6" />}
         </span>
       </button>
     </div>

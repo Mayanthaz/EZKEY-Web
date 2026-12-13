@@ -74,8 +74,6 @@ const STEPS = [
 
 const PAYOUT_LABELS: Record<string, string> = {
   bank_transfer: "Local bank transfer",
-  paypal: "PayPal",
-  stripe: "Stripe Connect",
 };
 
 const DOCUMENT_LABELS: Record<string, string> = {
@@ -654,16 +652,12 @@ export function BecomeSellerWizard() {
             <SectionTitle>Where should we send your earnings?</SectionTitle>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field id="payout_method" label="Payout method" required>
-                <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-                  <SelectTrigger id="payout_method" className={cn(inputClass, "w-full dark:bg-white dark:hover:bg-zinc-50")}>
-                    <SelectValue placeholder="Select payout method" />
-                  </SelectTrigger>
-                  <SelectContent className="form-surface-light">
-                    <SelectItem value="bank_transfer">Local bank transfer</SelectItem>
-                    <SelectItem value="paypal">PayPal</SelectItem>
-                    <SelectItem value="stripe">Stripe Connect</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="payout_method"
+                  value="Local bank transfer"
+                  readOnly
+                  className={cn(inputClass, "cursor-default")}
+                />
                 <input type="hidden" name="payout_method" value={payoutMethod} />
               </Field>
 

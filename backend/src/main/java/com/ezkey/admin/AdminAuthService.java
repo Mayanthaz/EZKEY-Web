@@ -245,8 +245,13 @@ public class AdminAuthService {
 
   // ---------------------------------------------------------------- brute-force protection
 
+  /**
+   * Keyed on the admin e-mail only. The client IP comes from X-Forwarded-For, which a caller can
+   * set to anything through the Next.js proxy, so an IP-based key could be rotated to get
+   * unlimited guesses. Per-account lockout trades a short lock-out risk for that.
+   */
   private static String limiterKey(String email, String ip) {
-    return (email == null ? "" : email.trim().toLowerCase()) + "|" + (ip == null ? "" : ip);
+    return email == null ? "" : email.trim().toLowerCase();
   }
 
   private void assertNotLocked(String key) {

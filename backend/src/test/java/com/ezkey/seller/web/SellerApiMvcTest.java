@@ -86,10 +86,15 @@ class SellerApiMvcTest {
   @Test
   void payoutAboveBalanceIsRefused() throws Exception {
     when(data.firstRow(eq("profiles"), anyString())).thenReturn(json("{\"balance\":12}"));
+    when(data.firstRow(eq("vendor_details"), anyString()))
+        .thenReturn(json("{\"bank_info\":\"Sampath Bank 1234567890\"}"));
+    when(data.rows(eq("orders"), anyString())).thenReturn(json(
+        "[{\"status\":\"completed\",\"total_price\":5000,\"platform_fee\":0}]"));
+    when(data.rows(eq("withdrawals"), anyString())).thenReturn(json("[]"));
 
     mvc.perform(post("/api/seller/payouts")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"amount\":2450.25,\"method\":\"paypal\",\"destination\":\"me@x.io\"}"))
+            .content("{\"amount\":2450.25,\"method\":\"bank_transfer\",\"destination\":\"me@x.io\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error")
             .value("Insufficient available balance. Requested: $2450.25, Available: $12.00"));
@@ -98,7 +103,7 @@ class SellerApiMvcTest {
   @Test
   void payoutsAreRateLimited() throws Exception {
     when(data.firstRow(eq("profiles"), anyString())).thenReturn(json("{\"balance\":0}"));
-    String body = "{\"amount\":10,\"method\":\"paypal\",\"destination\":\"me@x.io\"}";
+    String body = "{\"amount\":10,\"method\":\"bank_transfer\",\"destination\":\"me@x.io\"}";
     for (int i = 0; i < 5; i++) {
       mvc.perform(post("/api/seller/payouts").contentType(MediaType.APPLICATION_JSON).content(body))
           .andExpect(status().isBadRequest());

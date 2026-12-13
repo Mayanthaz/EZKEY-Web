@@ -101,8 +101,22 @@ public class UnpaidOrderExpiryJob {
       }
     }
     String minutes = String.valueOf(props.getPayhere().getOrderExpiryMinutes());
-    return settlement.cancelUnpaid(orderId,
-        "Payment was not completed within " + minutes + " minutes", "cancelled")
-        ? "cancelled" : "skip";
+    boolean cancelled = settlement.cancelUnpaid(orderId,
+        "Payment was not completed within " + minutes + " minutes", "cancelled");
+    if (cancelled && payment != null && !settlement.isApiEnabled()) {
+      // Without the Retrieval API we could not ask PayHere; if a notification was lost the buyer
+      // may have paid. Leave it for an admin to check in the PayHere portal.
+      try {
+        data.patch("payments", "id=eq." + SellerDataClient.uuid(Rows.text(payment, "id")),
+            java.util.Map.of("needs_review", true, "review_reason",
+                "Cancelled unpaid after " + minutes + " minutes without checking PayHere "
+                    + "(Retrieval API not configured). Confirm in the PayHere portal that no "
+                    + "payment was received."));
+      } catch (RuntimeException e) {
+        log.warn("Could not flag cancelled order {} for review: {}", orderId, e.getMessage());
+      }
+      log.warn("Order {} cancelled without a PayHere check; flagged for review", orderId);
+    }
+    return cancelled ? "cancelled" : "skip";
   }
 }
