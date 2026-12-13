@@ -59,10 +59,7 @@ export default function ProductActions({ listingSlug, stockCount }: ProductActio
       redirectToLogin("complete a purchase");
       return;
     }
-    toast.success("Order initiated!", {
-      description: "Redirecting to checkout...",
-    });
-    router.push(`/dashboard/buyer/orders`);
+    router.push(`/checkout/${encodeURIComponent(listingSlug)}`);
   };
 
   const handleAddToCart = () => {

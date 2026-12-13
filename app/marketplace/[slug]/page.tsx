@@ -13,7 +13,8 @@ import {
   CheckCircle,
   AlertTriangle,
 } from "lucide-react";
-import { MOCK_LISTINGS, PLATFORM_LABELS } from "@/lib/constants";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { getListingBySlug, getListings } from "@/lib/listings";
 import ProductActions from "@/components/marketplace/ProductActions";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const listing = MOCK_LISTINGS.find((l) => l.slug === slug);
+  const listing = await getListingBySlug(slug);
 
   if (!listing) {
     return { title: "Listing Not Found" };
@@ -46,7 +47,7 @@ export default async function ListingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const listing = MOCK_LISTINGS.find((l) => l.slug === slug);
+  const listing = await getListingBySlug(slug);
 
   if (!listing) {
     return (
@@ -67,9 +68,11 @@ export default async function ListingPage({
     );
   }
 
-  const relatedListings = MOCK_LISTINGS.filter(
-    (l) => l.category_slug === listing.category_slug && l.id !== listing.id
-  ).slice(0, 4);
+  const relatedListings = (
+    await getListings({ category: listing.category_slug, limit: 5 })
+  )
+    .filter((l) => l.id !== listing.id)
+    .slice(0, 4);
 
   const discountPercent = listing.original_price
     ? Math.round((1 - listing.price / listing.original_price) * 100)
