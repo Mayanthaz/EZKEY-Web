@@ -1,19 +1,19 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import {
   ShoppingCart,
   Package,
   Key,
-  Star,
   ArrowUpRight,
-  Clock,
-  Gamepad2,
   Shield,
   Store,
   Sparkles,
-  CheckCircle2,
+  Wallet,
+  Plus,
 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSellerAccess } from "@/lib/use-seller-access";
 import { Badge } from "@/components/ui/badge";
@@ -25,57 +25,52 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-const stats = [
-  {
-    label: "Total Purchases",
-    value: "0",
-    icon: ShoppingCart,
-    colorClass: "text-neon-blue",
-    bgClass: "bg-neon-blue/10 border-neon-blue/20",
-    href: "/dashboard/buyer/orders",
-  },
-  {
-    label: "Active Deliveries",
-    value: "0",
-    icon: Package,
-    colorClass: "text-neon-purple",
-    bgClass: "bg-neon-purple/10 border-neon-purple/20",
-    href: "/dashboard/buyer/orders",
-  },
-  {
-    label: "Digital Keys in Vault",
-    value: "0",
-    icon: Key,
-    colorClass: "text-neon-green",
-    bgClass: "bg-neon-green/10 border-neon-green/20",
-    href: "/dashboard/buyer/keys",
-  },
-  {
-    label: "Verified Buyer Rating",
-    value: "—",
-    icon: Star,
-    colorClass: "text-yellow-400",
-    bgClass: "bg-yellow-400/10 border-yellow-400/20",
-    href: "/dashboard/buyer/settings",
-  },
-];
-
-type RecentPurchase = {
-  id: string;
-  title: string;
-  seller: string;
-  price: number;
-  status: string;
-  date: string;
-  platform: string;
-};
-
-const recentPurchases: RecentPurchase[] = [];
+import { TopUpDialog } from "@/components/buyer/TopUpDialog";
+import { formatUsd, getBuyerSummary, type BuyerSummary } from "@/lib/buyer";
+import { errorMessage } from "@/lib/disputes";
 
 export default function BuyerDashboard() {
   const isSeller = useSellerAccess();
   const sellerHref = isSeller ? "/dashboard/seller" : "/become-a-seller";
+  const [summary, setSummary] = useState<BuyerSummary | null>(null);
+  const [topUpOpen, setTopUpOpen] = useState(false);
+
+  const load = useCallback(() => {
+    getBuyerSummary()
+      .then(setSummary)
+      .catch((e) => toast.error(errorMessage(e, "Could not load your dashboard.")));
+  }, []);
+
+  useEffect(load, [load]);
+
+  const show = (v: number | undefined) => (summary ? String(v ?? 0) : "…");
+  const stats = [
+    {
+      label: "Total Purchases",
+      value: show(summary?.total_orders),
+      icon: ShoppingCart,
+      colorClass: "text-neon-blue",
+      bgClass: "bg-neon-blue/10 border-neon-blue/20",
+      href: "/dashboard/buyer/orders",
+    },
+    {
+      label: "Active Orders",
+      value: show(summary?.active_orders),
+      icon: Package,
+      colorClass: "text-neon-purple",
+      bgClass: "bg-neon-purple/10 border-neon-purple/20",
+      href: "/dashboard/buyer/orders",
+    },
+    {
+      label: "Digital Keys in Vault",
+      value: show(summary?.keys_count),
+      icon: Key,
+      colorClass: "text-neon-green",
+      bgClass: "bg-neon-green/10 border-neon-green/20",
+      href: "/dashboard/buyer/keys",
+    },
+  ];
+  const recent = summary?.recent_orders ?? [];
 
   return (
     <div className="space-y-8">
@@ -119,6 +114,27 @@ export default function BuyerDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="glass-card p-5 border-neon-green/30">
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-xl bg-neon-green/10 border border-neon-green/20 flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-neon-green" />
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs border-neon-green/40 text-neon-green hover:bg-neon-green/10"
+              onClick={() => setTopUpOpen(true)}
+            >
+              <Plus className="w-3.5 h-3.5" /> Add funds
+            </Button>
+          </div>
+          <p className="font-display text-2xl font-bold text-foreground">
+            {summary ? formatUsd(summary.balance) : "…"}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Balance{summary ? ` · ${formatUsd(summary.total_spent)} spent` : ""}
+          </p>
+        </div>
         {stats.map((stat) => (
           <Link
             key={stat.label}
@@ -140,6 +156,8 @@ export default function BuyerDashboard() {
           </Link>
         ))}
       </div>
+
+      <TopUpDialog open={topUpOpen} onOpenChange={setTopUpOpen} onDone={load} />
 
       {/* Recent Purchases Table */}
       <div className="glass-card overflow-hidden">
@@ -165,68 +183,62 @@ export default function BuyerDashboard() {
               <TableHead>Order ID</TableHead>
               <TableHead>Product</TableHead>
               <TableHead className="hidden sm:table-cell">Platform</TableHead>
-              <TableHead className="hidden sm:table-cell">Seller</TableHead>
               <TableHead>Total</TableHead>
-              <TableHead>Delivery Status</TableHead>
+              <TableHead>Status</TableHead>
               <TableHead className="text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {recentPurchases.length === 0 && (
+            {summary && recent.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
                   No purchases yet.
                 </TableCell>
               </TableRow>
             )}
-            {recentPurchases.map((order) => (
-              <TableRow
-                key={order.id}
-                className="border-cyber-border/40 hover:bg-white/[0.02]"
-              >
-                <TableCell className="font-mono text-xs font-semibold text-neon-purple">
-                  {order.id}
-                </TableCell>
-                <TableCell className="font-medium text-foreground max-w-[200px] truncate">
-                  {order.title}
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell text-xs">
-                  {order.platform}
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell text-xs">
-                  {order.seller}
-                </TableCell>
-                <TableCell className="font-bold text-neon-green">
-                  ${order.price.toFixed(2)}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      order.status === "completed"
-                        ? "default"
-                        : order.status === "delivered"
-                        ? "secondary"
-                        : "outline"
-                    }
-                    className="text-[10px] capitalize font-bold"
-                  >
-                    {order.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Link href="/dashboard/buyer/keys">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs h-8 text-neon-green hover:bg-neon-green/10"
+            {recent.map((order) => {
+              const hasKeys = ["delivered", "completed", "disputed"].includes(order.status);
+              return (
+                <TableRow key={order.id} className="border-cyber-border/40 hover:bg-white/[0.02]">
+                  <TableCell className="font-mono text-xs font-semibold text-neon-purple">
+                    {order.order_number}
+                  </TableCell>
+                  <TableCell className="font-medium text-foreground max-w-[200px] truncate">
+                    {order.title ?? "Listing removed"}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden sm:table-cell text-xs capitalize">
+                    {order.platform ?? "—"}
+                  </TableCell>
+                  <TableCell className="font-bold text-neon-green">{formatUsd(order.total_price)}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        order.status === "completed"
+                          ? "default"
+                          : order.status === "delivered"
+                          ? "secondary"
+                          : "outline"
+                      }
+                      className="text-[10px] capitalize font-bold"
                     >
-                      <Key className="w-3.5 h-3.5 mr-1" />
-                      View Key
-                    </Button>
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
+                      {order.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Link href={hasKeys ? "/dashboard/buyer/keys" : "/dashboard/buyer/orders"}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-8 text-neon-green hover:bg-neon-green/10"
+                      >
+                        {hasKeys ? <Key className="w-3.5 h-3.5 mr-1" /> : <Package className="w-3.5 h-3.5 mr-1" />}
+                        {hasKeys ? "View Key" : "Track"}
+                      </Button>
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

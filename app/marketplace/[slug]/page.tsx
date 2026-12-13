@@ -374,6 +374,8 @@ async function ListingContent({
                 listingSlug={listing.slug}
                 stockCount={listing.stock_count}
                 listingId={listing.id}
+                title={listing.title}
+                price={listing.price}
                 sellerId={
                   "seller_id" in listing && typeof listing.seller_id === "string"
                     ? listing.seller_id

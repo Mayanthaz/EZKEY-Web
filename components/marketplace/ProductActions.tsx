@@ -7,12 +7,16 @@ import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { toast } from "sonner";
+import { CheckoutDialog } from "@/components/buyer/CheckoutDialog";
+import { isPurchasable } from "@/lib/buyer";
 
 interface ProductActionsProps {
   listingSlug: string;
   stockCount: number;
   listingId?: string;
   sellerId?: string;
+  title?: string;
+  price?: number;
 }
 
 export default function ProductActions({
@@ -20,10 +24,13 @@ export default function ProductActions({
   stockCount,
   listingId,
   sellerId,
+  title,
+  price,
 }: ProductActionsProps) {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const router = useRouter();
 
   const supabase = useMemo(() => (hasEnvVars ? createClient() : null), []);
@@ -66,10 +73,17 @@ export default function ProductActions({
       redirectToLogin("complete a purchase");
       return;
     }
-    toast.success("Order initiated!", {
-      description: "Redirecting to checkout...",
-    });
-    router.push(`/dashboard/buyer/orders`);
+    if (sellerId && sellerId === user.id) {
+      toast.info("You cannot buy your own listing");
+      return;
+    }
+    if (!isPurchasable(listingId) || price === undefined) {
+      toast.info("This is a demo listing", {
+        description: "Demo products cannot be bought. Try a listing from a real seller.",
+      });
+      return;
+    }
+    setCheckoutOpen(true);
   };
 
   const handleAddToCart = () => {
@@ -123,6 +137,16 @@ export default function ProductActions({
 
   return (
     <div className="space-y-3">
+      {listingId && price !== undefined && (
+        <CheckoutDialog
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          listingId={listingId}
+          title={title ?? "This product"}
+          price={price}
+          stockCount={stockCount}
+        />
+      )}
       {/* Primary Actions: Buy Now & Add to Cart */}
       <div className="flex flex-col sm:flex-row gap-2.5">
         <button

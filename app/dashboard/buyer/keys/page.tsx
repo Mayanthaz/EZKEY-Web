@@ -1,24 +1,35 @@
 "use client";
 
-import { Key, Eye, EyeOff, Copy, CheckCircle2, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { Key, Eye, EyeOff, Copy, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { listBuyerKeys, type BuyerKey } from "@/lib/buyer";
+import { errorMessage } from "@/lib/disputes";
 
-type GameKey = {
-  id: string;
-  title: string;
-  key: string;
-  platform: string;
-  purchasedAt: string;
-  activated: boolean;
+/** Shows the first and last 4 characters only. */
+const mask = (key: string) =>
+  key.length <= 8 ? "•".repeat(key.length) : `${key.slice(0, 4)}${"•".repeat(Math.min(key.length - 8, 12))}${key.slice(-4)}`;
+
+const STATUS_LABEL: Record<string, string> = {
+  delivered: "Delivered · confirm in Orders",
+  completed: "Completed",
+  disputed: "Under dispute",
 };
-
-const gameKeys: GameKey[] = [];
 
 export default function BuyerKeysPage() {
   const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
+  const [gameKeys, setGameKeys] = useState<BuyerKey[] | null>(null);
+
+  useEffect(() => {
+    listBuyerKeys()
+      .then(setGameKeys)
+      .catch((e) => {
+        setGameKeys([]);
+        toast.error(errorMessage(e, "Could not load your keys."));
+      });
+  }, []);
 
   const toggleReveal = (id: string) => {
     const next = new Set(revealedKeys);
@@ -27,9 +38,13 @@ export default function BuyerKeysPage() {
     setRevealedKeys(next);
   };
 
-  const copyKey = (key: string) => {
-    navigator.clipboard.writeText(key);
-    toast.success("License key copied to clipboard!");
+  const copyKey = async (key: string) => {
+    try {
+      await navigator.clipboard.writeText(key);
+      toast.success("License key copied to clipboard!");
+    } catch {
+      toast.error("Could not copy the key");
+    }
   };
 
   return (
@@ -42,17 +57,19 @@ export default function BuyerKeysPage() {
       </div>
 
       <div className="grid gap-4">
-        {gameKeys.length === 0 && (
+        {gameKeys === null && (
+          <div className="flex justify-center py-10">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
+        {gameKeys?.length === 0 && (
           <p className="py-10 text-center text-sm text-muted-foreground">
             No keys in your vault yet.
           </p>
         )}
-        {gameKeys.map((item) => {
+        {gameKeys?.map((item) => {
           const isRevealed = revealedKeys.has(item.id);
-          const maskedKey = item.key.replace(
-            /([A-Z0-9]+)-([A-Z0-9]+)-([A-Z0-9]+)-([A-Z0-9]+)/,
-            "$1-••••-••••-$4"
-          );
+          const maskedKey = mask(item.key);
 
           return (
             <div
@@ -62,24 +79,36 @@ export default function BuyerKeysPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-foreground">
-                    {item.title}
+                    {item.title ?? "Listing removed"}
                   </h3>
                   <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground/80">
-                      {item.platform}
+                    <span className="font-medium text-foreground/80 capitalize">
+                      {item.platform ?? "—"}
                     </span>
                     <span>•</span>
-                    <span>Purchased on {item.purchasedAt}</span>
+                    <span className="font-mono">{item.order_number}</span>
+                    {item.delivered_at && (
+                      <>
+                        <span>•</span>
+                        <span>Delivered {new Date(item.delivered_at).toLocaleDateString()}</span>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <Badge
-                  variant={item.activated ? "default" : "secondary"}
+                  variant={item.status === "completed" ? "default" : "secondary"}
                   className="w-fit text-[10px] font-bold uppercase tracking-wider"
                 >
-                  {item.activated ? "Redeemed / Activated" : "Ready to Redeem"}
+                  {STATUS_LABEL[item.status] ?? item.status}
                 </Badge>
               </div>
+
+              {item.note && (
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground/80">Seller note:</span> {item.note}
+                </p>
+              )}
 
               {/* Key Box */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-cyber-surface/70 border border-cyber-border rounded-xl">
@@ -87,7 +116,7 @@ export default function BuyerKeysPage() {
                   <div className="p-1.5 rounded-lg bg-neon-purple/10 text-neon-purple">
                     <Key className="w-4 h-4" />
                   </div>
-                  <code className="text-sm font-mono tracking-wider text-foreground font-semibold">
+                  <code className="text-sm font-mono tracking-wider text-foreground font-semibold break-all">
                     {isRevealed ? item.key : maskedKey}
                   </code>
                 </div>
