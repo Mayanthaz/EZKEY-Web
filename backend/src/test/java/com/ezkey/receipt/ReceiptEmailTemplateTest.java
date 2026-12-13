@@ -11,7 +11,7 @@ class ReceiptEmailTemplateTest {
 
   private static final ReceiptEmailTemplate.Branding BRANDING = new ReceiptEmailTemplate.Branding(
       "https://ezkey.lk/", "EZKEY Marketplace", "12 Galle Road, Colombo 03", "PV 00123456",
-      ZoneId.of("Asia/Colombo"));
+      ZoneId.of("Asia/Colombo"), "https://cdn.example.com/ezkey-logo.png");
 
   private static PaymentReceipt receipt(String status, String title, String image) {
     return new PaymentReceipt(
@@ -44,7 +44,7 @@ class ReceiptEmailTemplateTest {
         .contains("Reg. no. PV 00123456")
         // Relative listing image made absolute so email clients can load it.
         .contains("src=\"https://ezkey.lk/uploads/listings/a.jpg\"")
-        .contains("src=\"https://ezkey.lk/images/email/ezkey-logo.png\"")
+        .contains("src=\"https://cdn.example.com/ezkey-logo.png\"")
         .contains("Your key is waiting in your vault")
         .contains("href=\"https://ezkey.lk/dashboard/buyer/keys\"");
     assertThat(ReceiptEmailTemplate.subject(receipt("delivered", "x", null)))
@@ -94,5 +94,10 @@ class ReceiptEmailTemplateTest {
     assertThat(receipt("paid", "x", null).invoiceNumber()).isEqualTo("INV-3f9a2c1e");
     // Checkout charges the order total, so no service fee appears.
     assertThat(ReceiptEmailTemplate.serviceFee(receipt("paid", "x", null))).isEqualByComparingTo("0");
+    // No configured logo URL falls back to the copy under the site's public/ folder.
+    ReceiptEmailTemplate.Branding noLogo = new ReceiptEmailTemplate.Branding(
+        "https://ezkey.lk", "EZKEY", "", "", ZoneId.of("Asia/Colombo"), " ");
+    assertThat(ReceiptEmailTemplate.logoUrl(noLogo, "https://ezkey.lk"))
+        .isEqualTo("https://ezkey.lk/images/email/ezkey-logo.png");
   }
 }

@@ -77,6 +77,7 @@ ezkey:
     company-name: ${COMPANY_NAME:EZKEY Marketplace}
     company-address: ${COMPANY_ADDRESS:}
     company-registration-no: ${COMPANY_REGISTRATION_NO:}
+    logo-url: ${MAIL_LOGO_URL:}
 
 logging:
   level:
