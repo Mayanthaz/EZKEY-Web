@@ -7,38 +7,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+/**
+ * The Didit approval rule for admin KYC decisions now lives in the database
+ * ({@code admin_internal_didit_ok}, migration 009). What stays in Java is the seller API's account
+ * check that an admin suspension or ban feeds into.
+ */
 class VerificationDecisionRuleTest {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
-  private static JsonNode row(String status, String workflowId, String sessionId) throws Exception {
-    return MAPPER.readTree("{\"status\":\"" + status + "\",\"workflow_id\":\"" + workflowId
-        + "\",\"didit_session_id\":\"" + sessionId + "\"}");
-  }
-
   @Test
-  void adminCanApproveOnlyAfterARealDiditApproval() throws Exception {
-    assertThat(AdminApiController.passedDiditCheck(row("Approved", "wf-123", "a1b2"))).isTrue();
-
-    assertThat(AdminApiController.passedDiditCheck(row("In Review", "wf-123", "a1b2"))).isFalse();
-    assertThat(AdminApiController.passedDiditCheck(row("Declined", "wf-123", "a1b2"))).isFalse();
-    // Records written by the old self-approval route said "Approved" without any Didit check.
-    assertThat(AdminApiController.passedDiditCheck(
-        row("Approved", "inbuilt_biometric_kyc", "a1b2"))).isFalse();
-    assertThat(AdminApiController.passedDiditCheck(
-        row("Approved", "wf-123", "inbuilt_1a2b3c4d_1700000000"))).isFalse();
-  }
-
-  @Test
-  void onlyRealDiditSessionsCanBeRefreshedOrSettledInDidit() throws Exception {
+  void onlyRealDiditSessionsCanBeRefreshedOrSettledInDidit() {
+    String session = "ad04c7e0-ec93-4669-ba25-8283105e7931";
+    assertThat(AdminApiController.hasRealDiditSession(session, "wf-123")).isTrue();
     assertThat(AdminApiController.hasRealDiditSession(
-        row("In Review", "wf-123", "ad04c7e0-ec93-4669-ba25-8283105e7931"))).isTrue();
-    assertThat(AdminApiController.hasRealDiditSession(
-        row("Approved", "wf-123", "test-session-5ab9ee91-5a6f-4684-be63-c0435c52380b"))).isFalse();
-    assertThat(AdminApiController.hasRealDiditSession(
-        row("Approved", "wf-123", "inbuilt_1a2b3c4d_1700000000"))).isFalse();
-    assertThat(AdminApiController.hasRealDiditSession(
-        row("Approved", "inbuilt_biometric_kyc", "ad04c7e0-ec93-4669-ba25-8283105e7931"))).isFalse();
+        "test-session-5ab9ee91-5a6f-4684-be63-c0435c52380b", "wf-123")).isFalse();
+    assertThat(AdminApiController.hasRealDiditSession("inbuilt_1a2b3c4d_1700000000", "wf-123")).isFalse();
+    assertThat(AdminApiController.hasRealDiditSession(session, "inbuilt_biometric_kyc")).isFalse();
+    assertThat(AdminApiController.hasRealDiditSession(null, "wf-123")).isFalse();
   }
 
   @Test

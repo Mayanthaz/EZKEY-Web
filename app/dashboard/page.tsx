@@ -19,7 +19,7 @@ export default async function DashboardPage() {
     .maybeSingle();
 
   redirect(
-    profile?.role === "seller" || profile?.role === "admin"
+    profile?.role === "seller"
       ? "/dashboard/seller"
       : "/dashboard/buyer"
   );

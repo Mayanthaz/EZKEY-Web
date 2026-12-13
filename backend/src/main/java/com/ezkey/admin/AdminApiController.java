@@ -1,35 +1,36 @@
 package com.ezkey.admin;
 
-import static com.ezkey.admin.AdminDataClient.enc;
-
+import com.ezkey.didit.DiditModels;
 import com.ezkey.didit.DiditService;
 import com.ezkey.seller.auth.SellerAuthService;
+import com.ezkey.seller.security.KeyEncryptionService;
+import com.ezkey.seller.service.SellerFinanceService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 import java.util.regex.Pattern;
-import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin panel data API. Every route here is behind {@link AdminAuthInterceptor}. Query parameters
- * are whitelisted / sanitised before being placed into PostgREST filters.
+ * Admin panel API. Every route is behind {@link AdminAuthInterceptor} and maps to one admin
+ * workflow function in the database (migration 009), called as the signed-in admin. Those
+ * functions own the rules: who may act (admin role), which state changes are allowed, the money
+ * movements, the notifications and the audit entry, all in one transaction. This controller only
+ * checks request shape and does what the database cannot: decrypting payout destinations and
+ * clearing the seller API's access cache.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -38,334 +39,186 @@ public class AdminApiController {
   static final Pattern UUID =
       Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
-  private static final Set<String> ROLES = Set.of("buyer", "seller", "admin");
-  private static final Set<String> LISTING_STATUSES =
-      Set.of("draft", "active", "paused", "sold_out", "removed");
-  private static final Set<String> ORDER_STATUSES =
-      Set.of("pending", "paid", "processing", "delivered", "completed", "cancelled", "refunded", "disputed");
-  private static final Set<String> DISPUTE_STATUSES =
-      Set.of("open", "under_review", "resolved_buyer", "resolved_seller", "closed");
-  private static final Set<String> VERIFICATION_STATUSES =
-      Set.of("pending", "submitted", "verified", "rejected");
-  private static final Set<String> REVENUE_ORDER_STATUSES =
-      Set.of("paid", "processing", "delivered", "completed");
-  private static final Pattern SAFE_SEARCH = Pattern.compile("[^\\p{L}\\p{N} _.@-]");
-
-  /** Marks verifications created by the removed self-approval route (no real Didit check). */
-  static final String SELF_APPROVED_WORKFLOW = "inbuilt_biometric_kyc";
-
-  private final AdminDataClient data;
-  private final AdminAuditService audit;
+  private final AdminRpcClient rpc;
   private final SellerAuthService sellerAuth;
+  private final KeyEncryptionService crypto;
   private final DiditService didit;
 
   public AdminApiController(
-      AdminDataClient data, AdminAuditService audit, SellerAuthService sellerAuth, DiditService didit) {
-    this.data = data;
-    this.audit = audit;
+      AdminRpcClient rpc, SellerAuthService sellerAuth, KeyEncryptionService crypto,
+      DiditService didit) {
+    this.rpc = rpc;
     this.sellerAuth = sellerAuth;
+    this.crypto = crypto;
     this.didit = didit;
   }
 
   // ================================================================ dashboard
 
   @GetMapping("/stats")
-  public Map<String, Object> stats() {
-    Instant now = Instant.now();
-    String weekAgo = now.minus(7, ChronoUnit.DAYS).toString();
-    String revenueStatuses = "status=in.(" + String.join(",", REVENUE_ORDER_STATUSES) + ")";
-
-    Map<String, Object> out = new LinkedHashMap<>();
-    out.put("totalUsers", data.count("profiles", ""));
-    out.put("buyers", data.count("profiles", "role=eq.buyer"));
-    out.put("sellers", data.count("profiles", "role=eq.seller"));
-    out.put("admins", data.count("profiles", "role=eq.admin"));
-    out.put("newUsers7d", data.count("profiles", "created_at=gte." + enc(weekAgo)));
-    out.put("totalListings", data.count("listings", ""));
-    out.put("activeListings", data.count("listings", "status=eq.active"));
-    out.put("totalOrders", data.count("orders", ""));
-    out.put("pendingVerifications",
-        data.count("seller_verifications", "application_status=in.(pending,submitted)"));
-    out.put("openDisputes", data.count("disputes", "status=in.(open,under_review)"));
-
-    // Revenue and the 14-day chart are computed from a capped fetch (PostgREST aggregates are
-    // disabled on most Supabase projects). Flag the cap so the UI can say so.
-    final int cap = 10000;
-    JsonNode paid =
-        data.rows("orders", "select=total_price,platform_fee,created_at&" + revenueStatuses
-            + "&order=created_at.desc&limit=" + cap);
-    double gross = 0;
-    double fees = 0;
-    LocalDate today = LocalDate.now(ZoneOffset.UTC);
-    Map<LocalDate, double[]> byDay = new TreeMap<>();
-    for (int i = 13; i >= 0; i--) {
-      byDay.put(today.minusDays(i), new double[] {0, 0});
-    }
-    for (JsonNode row : paid) {
-      double total = row.path("total_price").asDouble(0);
-      gross += total;
-      fees += row.path("platform_fee").asDouble(0);
-      try {
-        LocalDate day = Instant.parse(row.path("created_at").asText()).atZone(ZoneOffset.UTC).toLocalDate();
-        double[] bucket = byDay.get(day);
-        if (bucket != null) {
-          bucket[0] += 1;
-          bucket[1] += total;
-        }
-      } catch (Exception ignored) {
-        // skip rows with unparseable timestamps
-      }
-    }
-    out.put("grossRevenue", round(gross));
-    out.put("platformFees", round(fees));
-    out.put("revenueCapped", paid.size() >= cap);
-    out.put("ordersByDay",
-        byDay.entrySet().stream()
-            .map(e -> Map.of("date", e.getKey().toString(), "orders", (long) e.getValue()[0],
-                "revenue", round(e.getValue()[1])))
-            .toList());
-
-    out.put("recentOrders",
-        data.rows("orders",
-            "select=id,order_number,total_price,status,created_at,"
-                + "buyer:profiles!orders_buyer_id_fkey(username),listing:listings(title)"
-                + "&order=created_at.desc&limit=6"));
-    return out;
+  public JsonNode stats(HttpServletRequest request) {
+    return call(request, "admin_dashboard", args());
   }
 
-  // ================================================================ users
+  // ================================================================ buyers & sellers
 
   @GetMapping("/users")
-  public Map<String, Object> users(
+  public JsonNode users(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int pageSize,
       @RequestParam(required = false) String q,
-      @RequestParam(required = false) String role) {
-    StringBuilder query = new StringBuilder(
-        "select=id,username,display_name,avatar_url,role,balance,is_verified,total_sales,"
-            + "total_purchases,rating,created_at&order=created_at.desc");
-    if (role != null && !role.isBlank()) {
-      query.append("&role=eq.").append(requireIn(role, ROLES, "role"));
-    }
-    appendSearch(query, q, "username", "display_name");
-    Map<String, Object> out = paged("profiles", query.toString(), page, pageSize);
-
-    // Emails live in Supabase Auth, not profiles: attach them to this page's rows.
-    JsonNode rows = (JsonNode) out.get("rows");
-    List<String> ids = new ArrayList<>();
-    rows.forEach(r -> ids.add(r.path("id").asText()));
-    Map<String, String> emails = data.emailsFor(ids);
-    rows.forEach(r -> {
-      if (r instanceof ObjectNode row) {
-        String email = emails.get(row.path("id").asText());
-        if (email != null) {
-          row.put("email", email);
-        } else {
-          row.putNull("email");
-        }
-      }
-    });
-    return out;
-  }
-
-  @PatchMapping("/users/{id}")
-  public Map<String, Object> updateUser(
-      @PathVariable String id,
-      @RequestBody Map<String, Object> body,
+      @RequestParam(required = false) String role,
+      @RequestParam(required = false) String status,
       HttpServletRequest request) {
-    AdminUser admin = admin(request);
-    requireUuid(id);
-    Map<String, Object> patch = new LinkedHashMap<>();
-
-    if (body.containsKey("role")) {
-      String role = requireIn(str(body.get("role")), ROLES, "role");
-      if (id.equalsIgnoreCase(admin.id())) {
-        throw new AdminException(400, "BAD_REQUEST", "You cannot change your own role.");
-      }
-      patch.put("role", role);
-    }
-    if (body.containsKey("is_verified")) {
-      if (!(body.get("is_verified") instanceof Boolean verified)) {
-        throw new AdminException(400, "BAD_REQUEST", "is_verified must be a boolean.");
-      }
-      patch.put("is_verified", verified);
-    }
-    if (patch.isEmpty()) {
-      throw new AdminException(400, "BAD_REQUEST", "Nothing to update.");
-    }
-
-    JsonNode updated = data.patch("profiles", "id=eq." + id, patch);
-    if (updated.isEmpty()) {
-      throw new AdminException(404, "NOT_FOUND", "User not found.");
-    }
-    audit.record(admin, "user.update", "profile", id, new LinkedHashMap<>(patch), AdminAuthController.clientIp(request));
-    return Map.of("user", updated.get(0));
+    return call(request, "admin_list_users",
+        args("p_q", q, "p_role", role, "p_status", status, "p_page", page, "p_page_size", pageSize));
   }
 
-  // ================================================================ seller verifications
+  /** Role (buyer/seller) and the verified badge. */
+  @PatchMapping("/users/{id}")
+  public JsonNode updateUser(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    JsonNode result = call(request, "admin_update_user",
+        args("p_user_id", id, "p_role", str(body, "role"), "p_is_verified", bool(body, "is_verified")));
+    sellerAuth.evictUser(id);
+    return result;
+  }
+
+  /** Suspend, ban or reactivate an account (and pause/remove its listings). */
+  @PostMapping("/users/{id}/status")
+  public JsonNode setUserStatus(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    JsonNode result = call(request, "admin_set_user_status",
+        args("p_user_id", id, "p_status", str(body, "status"), "p_reason", str(body, "reason")));
+    sellerAuth.evictUser(id);
+    return result;
+  }
+
+  // ================================================================ seller verification (KYC)
 
   @GetMapping("/verifications")
-  public Map<String, Object> verifications(
+  public JsonNode verifications(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int pageSize,
-      @RequestParam(required = false) String status) {
-    StringBuilder query = new StringBuilder(
-        "select=id,user_id,status,application_status,didit_session_id,verification_url,submitted_details,"
-            + "created_at,approved_at,rejected_at,user:profiles!seller_verifications_user_id_fkey(username,display_name,role)"
-            + "&order=created_at.desc");
-    if (status != null && !status.isBlank()) {
-      query.append("&application_status=eq.").append(requireIn(status, VERIFICATION_STATUSES, "status"));
-    }
-    return paged("seller_verifications", query.toString(), page, pageSize);
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    return call(request, "admin_list_verifications",
+        args("p_status", status, "p_page", page, "p_page_size", pageSize));
   }
 
   @PostMapping("/verifications/{id}/decision")
-  public Map<String, Object> decideVerification(
-      @PathVariable String id,
-      @RequestBody Map<String, Object> body,
-      HttpServletRequest request) {
-    AdminUser admin = admin(request);
+  public JsonNode decideVerification(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
     requireUuid(id);
-    String decision = requireIn(str(body.get("decision")), Set.of("approve", "reject"), "decision");
-    boolean approve = decision.equals("approve");
-    // Set when the admin has reviewed Didit's flags and wants an "In Review" session settled in
-    // Didit as part of this decision (the API form of approving/declining it in Didit's console).
-    boolean settleInDidit = Boolean.TRUE.equals(body.get("settleInDidit"));
-
-    JsonNode existing = loadVerification(id);
-    String userId = existing.get(0).path("user_id").asText();
-    requireUuid(userId);
-
-    if (settleInDidit && hasRealDiditSession(existing.get(0))) {
-      String sessionId = existing.get(0).path("didit_session_id").asText();
-      String current = syncFromDidit(id, existing.get(0)).status();
-      if (DIDIT_IN_REVIEW.equals(current)) {
-        String who = admin.email() != null ? admin.email() : admin.id();
-        try {
-          didit.updateStatus(sessionId, approve ? "Approved" : "Declined",
-              (approve ? "Approved" : "Declined") + " by EZKEY admin " + who + " after manual review.");
-        } catch (DiditService.DiditException e) {
-          throw new AdminException(502, "DIDIT_UPDATE_FAILED",
-              "Didit did not accept the status change. Try again, or settle it in the Didit console.");
-        }
-        audit.record(admin, "verification.didit_" + (approve ? "approved" : "declined"),
-            "seller_verification", id, Map.of("user_id", userId, "didit_session_id", sessionId),
-            AdminAuthController.clientIp(request));
-        syncFromDidit(id, existing.get(0));
-      }
-      existing = loadVerification(id);
+    String decision = str(body, "decision");
+    // settleInDidit: the admin reviewed what Didit flagged on an "In Review" session and wants it
+    // approved or declined in Didit as part of this decision (no trip to the Didit console).
+    if (Boolean.TRUE.equals(bool(body, "settleInDidit"))
+        && ("approve".equals(decision) || "reject".equals(decision))) {
+      settleInDidit(id, "approve".equals(decision), str(body, "reason"), request);
     }
-
-    // Two-stage verification: an admin can only approve after Didit's identity check passed.
-    if (approve && !passedDiditCheck(existing.get(0))) {
-      throw new AdminException(409, "DIDIT_NOT_APPROVED",
-          "Didit has not approved this identity check yet. Approve only after the provider status is Approved.");
-    }
-
-    Map<String, Object> patch = new LinkedHashMap<>();
-    patch.put("application_status", approve ? "verified" : "rejected");
-    patch.put(approve ? "approved_at" : "rejected_at", Instant.now().toString());
-    data.patch("seller_verifications", "id=eq." + id, patch);
-
-    if (approve) {
-      // Promote buyers to sellers, but never downgrade an admin.
-      JsonNode profile = data.rows("profiles", "select=role&id=eq." + userId + "&limit=1");
-      String currentRole = profile.isEmpty() ? "buyer" : profile.get(0).path("role").asText("buyer");
-      Map<String, Object> profilePatch = new LinkedHashMap<>();
-      profilePatch.put("is_verified", true);
-      if (!"admin".equals(currentRole)) {
-        profilePatch.put("role", "seller");
-      }
-      data.patch("profiles", "id=eq." + userId, profilePatch);
-    } else {
-      data.patch("profiles", "id=eq." + userId, Map.of("is_verified", false));
-    }
-    data.patch("vendor_details", "user_id=eq." + userId,
-        Map.of("id_verification_status", patch.get("application_status")));
+    JsonNode result = call(request, "admin_review_verification",
+        args("p_id", id, "p_decision", str(body, "decision"),
+            "p_reason", str(body, "reason"), "p_notes", str(body, "notes")));
     // Apply the decision to the seller API now instead of after its 30-second cache.
-    sellerAuth.evictUser(userId);
-
-    audit.record(admin, "verification." + decision, "seller_verification", id,
-        Map.of("user_id", userId), AdminAuthController.clientIp(request));
-    return Map.of("ok", true, "application_status", patch.get("application_status"));
+    evict(result.path("user_id").asText(null));
+    return result;
   }
 
   /**
-   * Pulls the session's latest decision from Didit into seller_verifications. Didit's webhook
-   * does this in production; this lets an admin refresh a row when the webhook cannot reach the
-   * server (local development) or was missed. Returns Didit's flags so the admin can see why a
-   * session went to "In Review".
+   * Pulls the session's latest decision from Didit onto the application. Didit's webhook does this
+   * in production; this covers a missed webhook and local development, where Didit cannot reach
+   * the server. Returns Didit's warning codes so the admin can see why a session is "In Review".
    */
   @PostMapping("/verifications/{id}/refresh")
   public Map<String, Object> refreshVerification(@PathVariable String id, HttpServletRequest request) {
-    admin(request);
     requireUuid(id);
-    JsonNode row = loadVerification(id).get(0);
-    if (!hasRealDiditSession(row)) {
-      throw new AdminException(409, "NO_DIDIT_SESSION", "This application has no Didit session to refresh.");
-    }
-    DiditSync sync = syncFromDidit(id, row);
-    Map<String, Object> out = new LinkedHashMap<>();
-    out.put("status", sync.status());
-    out.put("application_status", sync.applicationStatus());
-    out.put("warnings", sync.warnings());
-    return out;
+    return syncFromDidit(id, diditSessionId(id, request), true, null, request);
   }
 
   static final String DIDIT_IN_REVIEW = "In Review";
 
-  record DiditSync(String status, String applicationStatus, List<String> warnings) {}
-
-  private JsonNode loadVerification(String id) {
-    JsonNode rows =
-        data.rows("seller_verifications",
-            "select=id,user_id,application_status,status,workflow_id,didit_session_id&id=eq." + id
-                + "&limit=1");
-    if (rows.isEmpty()) {
-      throw new AdminException(404, "NOT_FOUND", "Verification not found.");
+  private void settleInDidit(String id, boolean approve, String reason, HttpServletRequest request) {
+    if (!approve && (reason == null || reason.isBlank())) {
+      // admin_review_verification needs a reason; check before changing anything in Didit.
+      throw new AdminException(400, "BAD_REQUEST", "Rejection reason is required.");
     }
-    return rows;
+    String sessionId = diditSessionId(id, request);
+    Object current = syncFromDidit(id, sessionId, true, null, request).get("status");
+    if (!DIDIT_IN_REVIEW.equals(current)) {
+      return; // already settled in Didit; the usual decision rules apply
+    }
+    AdminUser admin = admin(request);
+    String who = admin.email() != null ? admin.email() : admin.id();
+    String comment = approve
+        ? "Approved by EZKEY admin " + who + " after manual review."
+        : "Declined by EZKEY admin " + who + ": " + reason.trim();
+    try {
+      didit.updateStatus(sessionId, approve ? "Approved" : "Declined", comment);
+    } catch (RuntimeException e) {
+      throw new AdminException(502, "DIDIT_UPDATE_FAILED",
+          "Didit did not accept the status change. Try again, or settle it in the Didit console.");
+    }
+    // A decline must not reject the application here: admin_review_verification does that next,
+    // with the reason and the applicant's notification.
+    syncFromDidit(id, sessionId, approve,
+        approve ? "verification.didit_approved" : "verification.didit_declined", request);
   }
 
-  /** Records made by tests or the removed self-approval route have no session in Didit. */
-  static boolean hasRealDiditSession(JsonNode verification) {
+  /** The application's Didit session id; also checks that the admin may review KYC. */
+  private String diditSessionId(String id, HttpServletRequest request) {
+    JsonNode verification = call(request, "admin_get_verification_session", args("p_id", id));
     String sessionId = verification.path("didit_session_id").asText("");
-    return UUID.matcher(sessionId).matches()
-        && !SELF_APPROVED_WORKFLOW.equals(verification.path("workflow_id").asText(""));
+    if (!hasRealDiditSession(sessionId, verification.path("workflow_id").asText(""))) {
+      throw new AdminException(409, "NO_DIDIT_SESSION", "This application has no Didit session.");
+    }
+    return sessionId;
   }
 
-  private DiditSync syncFromDidit(String id, JsonNode row) {
-    String sessionId = row.path("didit_session_id").asText();
-    com.ezkey.didit.DiditModels.Fetched<com.ezkey.didit.DiditModels.DecisionResponse> fetched;
+  private Map<String, Object> syncFromDidit(
+      String id, String sessionId, boolean follow, String auditAction, HttpServletRequest request) {
+    DiditModels.Fetched<DiditModels.DecisionResponse> fetched;
     try {
       fetched = didit.retrieveDecision(sessionId);
     } catch (RuntimeException e) {
-      throw new AdminException(502, "DIDIT_UNAVAILABLE", "Could not load this session from Didit. Try again in a moment.");
+      throw new AdminException(502, "DIDIT_UNAVAILABLE",
+          "Could not load this session from Didit. Try again in a moment.");
     }
-    String status = fetched.data().status() != null ? fetched.data().status() : row.path("status").asText(null);
-    String applicationStatus = row.path("application_status").asText("pending");
+    String status = fetched.data().status();
+    if (status == null || status.isBlank()) {
+      throw new AdminException(502, "DIDIT_UNAVAILABLE", "Didit returned no status for this session.");
+    }
+    JsonNode saved = call(request, "admin_record_didit_status",
+        args("p_id", id, "p_status", status, "p_decision", fetched.raw(), "p_follow", follow,
+            "p_action", auditAction));
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("status", status);
+    out.put("application_status", saved.path("application_status").asText(null));
+    out.put("warnings", diditWarnings(fetched.raw()));
+    return out;
+  }
 
-    Map<String, Object> patch = new LinkedHashMap<>();
-    patch.put("status", status);
-    patch.put("raw_decision", fetched.raw());
-    // Only an open application follows Didit; an admin's verified/rejected decision stands.
-    if ("pending".equals(applicationStatus) || "submitted".equals(applicationStatus)) {
-      applicationStatus = DiditService.mapDiditStatusToVerificationStatus(status);
-      patch.put("application_status", applicationStatus);
-      if ("rejected".equals(applicationStatus)) patch.put("rejected_at", Instant.now().toString());
-    }
-    data.patch("seller_verifications", "id=eq." + id, patch);
-    return new DiditSync(status, applicationStatus, diditWarnings(fetched.raw()));
+  /** Test sessions and records from the removed self-approval route have no session in Didit. */
+  static boolean hasRealDiditSession(String sessionId, String workflowId) {
+    return sessionId != null && UUID.matcher(sessionId).matches()
+        && !"inbuilt_biometric_kyc".equals(workflowId);
   }
 
   /** The distinct warning codes Didit attached to any check (ID, liveness, face match, ...). */
   static List<String> diditWarnings(JsonNode decision) {
     List<String> out = new ArrayList<>();
-    if (decision == null) return out;
+    if (decision == null) {
+      return out;
+    }
     decision.fields().forEachRemaining(field -> {
       JsonNode value = field.getValue();
-      if (value.isObject()) addWarnings(value, out);
-      else if (value.isArray()) value.forEach(check -> addWarnings(check, out));
+      if (value.isObject()) {
+        addWarnings(value, out);
+      } else if (value.isArray()) {
+        value.forEach(check -> addWarnings(check, out));
+      }
     });
     return out;
   }
@@ -373,192 +226,256 @@ public class AdminApiController {
   private static void addWarnings(JsonNode check, List<String> out) {
     for (JsonNode warning : check.path("warnings")) {
       String code = warning.path("risk").asText("");
-      if (!code.isBlank() && !out.contains(code)) out.add(code);
-    }
-  }
-
-  /**
-   * True only for a real Didit approval: provider status {@code Approved}, and not a record made by
-   * the removed self-approval route (which wrote "Approved" without any Didit check).
-   */
-  static boolean passedDiditCheck(JsonNode verification) {
-    String sessionId = verification.path("didit_session_id").asText("");
-    return DiditService.isDiditApproved(verification.path("status").asText(null))
-        && !SELF_APPROVED_WORKFLOW.equals(verification.path("workflow_id").asText(""))
-        && !sessionId.startsWith("inbuilt_");
-  }
-
-  // ================================================================ listings
-
-  @GetMapping("/listings")
-  public Map<String, Object> listings(
-      @RequestParam(defaultValue = "1") int page,
-      @RequestParam(defaultValue = "20") int pageSize,
-      @RequestParam(required = false) String q,
-      @RequestParam(required = false) String status) {
-    StringBuilder query = new StringBuilder(
-        "select=id,title,slug,price,currency,status,featured,stock_count,sold_count,view_count,"
-            + "created_at,seller:profiles!listings_seller_id_fkey(username),category:categories(name)"
-            + "&order=created_at.desc");
-    if (status != null && !status.isBlank()) {
-      query.append("&status=eq.").append(requireIn(status, LISTING_STATUSES, "status"));
-    }
-    appendSearch(query, q, "title");
-    return paged("listings", query.toString(), page, pageSize);
-  }
-
-  @PatchMapping("/listings/{id}")
-  public Map<String, Object> updateListing(
-      @PathVariable String id,
-      @RequestBody Map<String, Object> body,
-      HttpServletRequest request) {
-    AdminUser admin = admin(request);
-    requireUuid(id);
-    Map<String, Object> patch = new LinkedHashMap<>();
-    if (body.containsKey("status")) {
-      patch.put("status", requireIn(str(body.get("status")), LISTING_STATUSES, "status"));
-    }
-    if (body.containsKey("featured")) {
-      if (!(body.get("featured") instanceof Boolean featured)) {
-        throw new AdminException(400, "BAD_REQUEST", "featured must be a boolean.");
+      if (!code.isBlank() && !out.contains(code)) {
+        out.add(code);
       }
-      patch.put("featured", featured);
     }
-    if (patch.isEmpty()) {
-      throw new AdminException(400, "BAD_REQUEST", "Nothing to update.");
-    }
-    JsonNode updated = data.patch("listings", "id=eq." + id, patch);
-    if (updated.isEmpty()) {
-      throw new AdminException(404, "NOT_FOUND", "Listing not found.");
-    }
-    audit.record(admin, "listing.update", "listing", id, new LinkedHashMap<>(patch), AdminAuthController.clientIp(request));
-    return Map.of("ok", true);
   }
 
-  // ================================================================ orders (read-only)
+  // ================================================================ withdrawals
 
-  @GetMapping("/orders")
-  public Map<String, Object> orders(
+  @GetMapping("/withdrawals")
+  public JsonNode withdrawals(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int pageSize,
-      @RequestParam(required = false) String q,
-      @RequestParam(required = false) String status) {
-    StringBuilder query = new StringBuilder(
-        "select=id,order_number,quantity,total_price,platform_fee,status,created_at,"
-            + "buyer:profiles!orders_buyer_id_fkey(username),"
-            + "seller:profiles!orders_seller_id_fkey(username),listing:listings(title)"
-            + "&order=created_at.desc");
-    if (status != null && !status.isBlank()) {
-      query.append("&status=eq.").append(requireIn(status, ORDER_STATUSES, "status"));
-    }
-    appendSearch(query, q, "order_number");
-    return paged("orders", query.toString(), page, pageSize);
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    JsonNode result = call(request, "admin_list_withdrawals",
+        args("p_status", status, "p_page", page, "p_page_size", pageSize));
+    // The payout destination is stored encrypted. Only admins who pay out see it in full.
+    boolean full = admin(request).can("withdrawals");
+    result.path("rows").forEach(row -> {
+      if (row instanceof ObjectNode w) {
+        String destination = destination(w.path("account_reference").asText(null),
+            w.path("seller_id").asText(""));
+        w.remove("account_reference");
+        w.put("destination", full ? destination : SellerFinanceService.maskDestination(destination));
+      }
+    });
+    return result;
+  }
+
+  /** action: approve | mark_paid | reject (reject returns the money to the seller's balance). */
+  @PostMapping("/withdrawals/{id}/process")
+  public JsonNode processWithdrawal(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    return call(request, "admin_process_withdrawal",
+        args("p_id", id, "p_action", str(body, "action"), "p_note", str(body, "note")));
   }
 
   // ================================================================ disputes
 
   @GetMapping("/disputes")
-  public Map<String, Object> disputes(
+  public JsonNode disputes(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int pageSize,
-      @RequestParam(required = false) String status) {
-    StringBuilder query = new StringBuilder(
-        "select=id,order_id,reason,description,status,resolution,created_at,resolved_at,"
-            + "initiator:profiles!disputes_initiated_by_fkey(username),"
-            + "against:profiles!disputes_against_user_fkey(username),"
-            + "order:orders(order_number,total_price)&order=created_at.desc");
-    if (status != null && !status.isBlank()) {
-      query.append("&status=eq.").append(requireIn(status, DISPUTE_STATUSES, "status"));
-    }
-    return paged("disputes", query.toString(), page, pageSize);
-  }
-
-  @PatchMapping("/disputes/{id}")
-  public Map<String, Object> updateDispute(
-      @PathVariable String id,
-      @RequestBody Map<String, Object> body,
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String scope,
       HttpServletRequest request) {
-    AdminUser admin = admin(request);
-    requireUuid(id);
-    String status = requireIn(str(body.get("status")), DISPUTE_STATUSES, "status");
-    String resolution = body.get("resolution") == null ? null : str(body.get("resolution")).trim();
-    if (resolution != null && resolution.length() > 2000) {
-      throw new AdminException(400, "BAD_REQUEST", "Resolution note is too long (max 2000 characters).");
-    }
-
-    Map<String, Object> patch = new LinkedHashMap<>();
-    patch.put("status", status);
-    if (resolution != null && !resolution.isEmpty()) {
-      patch.put("resolution", resolution);
-    }
-    boolean closing = status.startsWith("resolved_") || status.equals("closed");
-    patch.put("resolved_by", closing ? admin.id() : null);
-    patch.put("resolved_at", closing ? Instant.now().toString() : null);
-
-    JsonNode updated = data.patch("disputes", "id=eq." + id, patch);
-    if (updated.isEmpty()) {
-      throw new AdminException(404, "NOT_FOUND", "Dispute not found.");
-    }
-    // Resolving a dispute here records the decision only; it does not move escrow funds.
-    audit.record(admin, "dispute.update", "dispute", id,
-        Map.of("status", status, "has_resolution", resolution != null && !resolution.isEmpty()),
-        AdminAuthController.clientIp(request));
-    return Map.of("ok", true);
+    return call(request, "admin_list_disputes",
+        args("p_status", status, "p_scope", scope, "p_page", page, "p_page_size", pageSize));
   }
 
-  // ================================================================ audit log
+  /**
+   * One dispute with both sides' explanations and the chat. Screenshots are private; each comes
+   * back with a link that works for 10 minutes.
+   */
+  @GetMapping("/disputes/{id}")
+  public JsonNode dispute(@PathVariable String id, HttpServletRequest request) {
+    requireUuid(id);
+    JsonNode dispute = call(request, "admin_get_dispute", args("p_id", id));
+    if (dispute instanceof ObjectNode node) {
+      List<String> files = new ArrayList<>();
+      node.path("files").forEach(f -> files.add(f.asText()));
+      String token = (String) request.getAttribute(AdminAuthInterceptor.ATTR_TOKEN);
+      ObjectNode urls = node.putObject("file_urls");
+      rpc.signEvidence(files, token, 600).forEach(urls::put);
+    }
+    return dispute;
+  }
+
+  /** A message from EZKEY Support in the dispute chat; both parties see it. */
+  @PostMapping("/disputes/{id}/messages")
+  public JsonNode disputeMessage(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    return call(request, "admin_dispute_message", args("p_id", id, "p_body", str(body, "body")));
+  }
+
+  /** Assign to yourself (no adminId) or, as super admin, to another admin. */
+  @PostMapping("/disputes/{id}/assign")
+  public JsonNode assignDispute(
+      @PathVariable String id, @RequestBody(required = false) Map<String, Object> body,
+      HttpServletRequest request) {
+    requireUuid(id);
+    String adminId = body == null ? null : str(body, "adminId");
+    if (adminId != null) {
+      requireUuid(adminId);
+    }
+    return call(request, "admin_assign_dispute", args("p_id", id, "p_admin_id", adminId));
+  }
+
+  /** outcome: refund_buyer | release_seller | dismiss. Moves escrow funds accordingly. */
+  @PostMapping("/disputes/{id}/resolve")
+  public JsonNode resolveDispute(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    return call(request, "admin_resolve_dispute",
+        args("p_id", id, "p_outcome", str(body, "outcome"), "p_resolution", str(body, "resolution")));
+  }
+
+  // ================================================================ reports
+
+  @GetMapping("/reports")
+  public JsonNode reports(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    return call(request, "admin_list_reports",
+        args("p_status", status, "p_page", page, "p_page_size", pageSize));
+  }
+
+  /** action: start_review | dismiss | remove_listing | suspend_user | ban_user. */
+  @PostMapping("/reports/{id}/review")
+  public JsonNode reviewReport(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    JsonNode result = call(request, "admin_review_report",
+        args("p_id", id, "p_action", str(body, "action"), "p_note", str(body, "note")));
+    evict(result.path("reported_user_id").asText(null));
+    return result;
+  }
+
+  // ================================================================ categories
+
+  @GetMapping("/categories")
+  public JsonNode categories(HttpServletRequest request) {
+    return call(request, "admin_list_categories", args());
+  }
+
+  @PostMapping("/categories")
+  public JsonNode createCategory(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+    return saveCategory(null, body, request);
+  }
+
+  @PutMapping("/categories/{id}")
+  public JsonNode updateCategory(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    return saveCategory(id, body, request);
+  }
+
+  @DeleteMapping("/categories/{id}")
+  public JsonNode deleteCategory(@PathVariable String id, HttpServletRequest request) {
+    requireUuid(id);
+    return call(request, "admin_delete_category", args("p_id", id));
+  }
+
+  private JsonNode saveCategory(String id, Map<String, Object> body, HttpServletRequest request) {
+    Object sortOrder = body.get("sort_order");
+    if (sortOrder != null && !(sortOrder instanceof Integer)) {
+      throw new AdminException(400, "BAD_REQUEST", "sort_order must be a whole number.");
+    }
+    return call(request, "admin_save_category",
+        args("p_id", id, "p_name", str(body, "name"), "p_slug", str(body, "slug"),
+            "p_description", str(body, "description"), "p_icon", str(body, "icon"),
+            "p_image_url", str(body, "image_url"), "p_sort_order", sortOrder,
+            "p_is_active", bool(body, "is_active")));
+  }
+
+  // ================================================================ listings & orders
+
+  @GetMapping("/listings")
+  public JsonNode listings(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    return call(request, "admin_list_listings",
+        args("p_q", q, "p_status", status, "p_page", page, "p_page_size", pageSize));
+  }
+
+  @PatchMapping("/listings/{id}")
+  public JsonNode moderateListing(
+      @PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+    requireUuid(id);
+    return call(request, "admin_moderate_listing",
+        args("p_id", id, "p_status", str(body, "status"), "p_featured", bool(body, "featured"),
+            "p_reason", str(body, "reason")));
+  }
+
+  @GetMapping("/orders")
+  public JsonNode orders(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    return call(request, "admin_list_orders",
+        args("p_q", q, "p_status", status, "p_page", page, "p_page_size", pageSize));
+  }
+
+  // ================================================================ audit log & admins
 
   @GetMapping("/audit-log")
-  public Map<String, Object> auditLog(
-      @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "25") int pageSize) {
-    return paged(
-        "admin_audit_log",
-        "select=id,action,target_type,target_id,details,ip_address,created_at,"
-            + "admin:profiles(username)&order=created_at.desc",
-        page,
-        pageSize);
+  public JsonNode auditLog(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "25") int pageSize,
+      HttpServletRequest request) {
+    return call(request, "admin_list_audit", args("p_page", page, "p_page_size", pageSize));
+  }
+
+  @GetMapping("/admins")
+  public JsonNode admins(HttpServletRequest request) {
+    return call(request, "admin_list_admins", args());
+  }
+
+  /** Adds or updates an admin (super admin only). The person must already have a login. */
+  @PostMapping("/admins")
+  public JsonNode saveAdmin(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+    return call(request, "admin_save_admin",
+        args("p_email", str(body, "email"), "p_admin_name", str(body, "admin_name"),
+            "p_phone", str(body, "phone"), "p_role", str(body, "role"),
+            "p_status", str(body, "status")));
   }
 
   // ================================================================ helpers
 
-  private Map<String, Object> paged(String table, String query, int page, int pageSize) {
-    int safePage = Math.max(1, Math.min(page, 100000));
-    int safeSize = Math.max(1, Math.min(pageSize, 100));
-    AdminDataClient.Page result = data.page(table, query, (safePage - 1) * safeSize, safeSize);
-    Map<String, Object> out = new LinkedHashMap<>();
-    out.put("rows", result.rows());
-    out.put("total", result.total());
-    out.put("page", safePage);
-    out.put("pageSize", safeSize);
-    return out;
+  private JsonNode call(HttpServletRequest request, String function, Map<String, Object> args) {
+    String token = (String) request.getAttribute(AdminAuthInterceptor.ATTR_TOKEN);
+    return rpc.call(function, args, token, AdminAuthController.clientIp(request));
   }
 
-  /** Adds a case-insensitive "contains" match over the given columns, after sanitising the term. */
-  private static void appendSearch(StringBuilder query, String q, String... columns) {
-    if (q == null) {
-      return;
+  private String destination(String stored, String sellerId) {
+    if (stored == null || stored.isBlank()) {
+      return "";
     }
-    String term = SAFE_SEARCH.matcher(q.trim()).replaceAll("");
-    if (term.length() > 60) {
-      term = term.substring(0, 60);
+    if (!KeyEncryptionService.isEncrypted(stored)) {
+      return stored;
     }
-    if (term.isBlank()) {
-      return;
+    try {
+      return crypto.decrypt(stored, SellerFinanceService.destinationContext(sellerId));
+    } catch (RuntimeException e) {
+      return "(could not decrypt)";
     }
-    String pattern = "*" + term + "*";
-    if (columns.length == 1) {
-      query.append("&").append(columns[0]).append("=ilike.").append(enc(pattern));
-    } else {
-      StringBuilder or = new StringBuilder("(");
-      for (int i = 0; i < columns.length; i++) {
-        if (i > 0) {
-          or.append(",");
-        }
-        or.append(columns[i]).append(".ilike.").append(pattern);
-      }
-      or.append(")");
-      query.append("&or=").append(enc(or.toString()));
+  }
+
+  private void evict(String userId) {
+    if (userId != null && UUID.matcher(userId).matches()) {
+      sellerAuth.evictUser(userId);
     }
+  }
+
+  /** Named function arguments; values may be null (sent as SQL NULL). */
+  static Map<String, Object> args(Object... pairs) {
+    Map<String, Object> out = new LinkedHashMap<>();
+    for (int i = 0; i + 1 < pairs.length; i += 2) {
+      out.put((String) pairs[i], pairs[i + 1]);
+    }
+    return out;
   }
 
   private static AdminUser admin(HttpServletRequest request) {
@@ -575,18 +492,25 @@ public class AdminApiController {
     }
   }
 
-  private static String requireIn(String value, Set<String> allowed, String field) {
-    if (value == null || !allowed.contains(value)) {
-      throw new AdminException(400, "BAD_REQUEST", "Invalid " + field + ".");
+  private static String str(Map<String, Object> body, String key) {
+    Object value = body.get(key);
+    if (value == null) {
+      return null;
     }
-    return value;
+    if (!(value instanceof String s)) {
+      throw new AdminException(400, "BAD_REQUEST", key + " must be text.");
+    }
+    return s;
   }
 
-  private static String str(Object value) {
-    return value instanceof String s ? s : null;
-  }
-
-  private static double round(double value) {
-    return Math.round(value * 100.0) / 100.0;
+  private static Boolean bool(Map<String, Object> body, String key) {
+    Object value = body.get(key);
+    if (value == null) {
+      return null;
+    }
+    if (!(value instanceof Boolean b)) {
+      throw new AdminException(400, "BAD_REQUEST", key + " must be true or false.");
+    }
+    return b;
   }
 }

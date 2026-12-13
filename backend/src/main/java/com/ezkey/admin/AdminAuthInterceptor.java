@@ -19,6 +19,8 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
   public static final String CSRF_HEADER = "X-Requested-With";
   public static final String CSRF_VALUE = "ezkey-admin";
   public static final String ATTR_ADMIN = "ezkeyAdminUser";
+  /** The verified access token; the admin API calls the database with it (as this admin). */
+  public static final String ATTR_TOKEN = "ezkeyAdminToken";
 
   private final AdminAuthService auth;
 
@@ -36,12 +38,14 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
       reject(response, 403, "Missing required request header.", "FORBIDDEN");
       return false;
     }
-    AdminUser admin = auth.verify(cookie(request, ACCESS_COOKIE));
+    String token = cookie(request, ACCESS_COOKIE);
+    AdminUser admin = auth.verify(token);
     if (admin == null) {
       reject(response, 401, "Admin authentication required.", "UNAUTHORIZED");
       return false;
     }
     request.setAttribute(ATTR_ADMIN, admin);
+    request.setAttribute(ATTR_TOKEN, token);
     return true;
   }
 

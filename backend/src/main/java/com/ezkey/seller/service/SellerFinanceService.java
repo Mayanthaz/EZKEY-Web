@@ -188,7 +188,7 @@ public class SellerFinanceService {
     return new Totals(held, earned);
   }
 
-  static String destinationContext(String sellerId) {
+  public static String destinationContext(String sellerId) {
     return "withdrawal_destination:" + sellerId;
   }
 
@@ -218,7 +218,7 @@ public class SellerFinanceService {
   }
 
   /** {@code jane@example.com} becomes {@code ja•••@example.com}; account numbers keep last 4. */
-  static String maskDestination(String value) {
+  public static String maskDestination(String value) {
     if (value == null || value.isBlank()) return "••••";
     int at = value.indexOf('@');
     if (at > 0) {

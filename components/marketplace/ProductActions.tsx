@@ -7,12 +7,15 @@ import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { toast } from "sonner";
+import { isPurchasable } from "@/lib/buyer";
 
 interface ProductActionsProps {
   listingSlug: string;
   stockCount: number;
   listingId?: string;
   sellerId?: string;
+  title?: string;
+  price?: number;
 }
 
 export default function ProductActions({
@@ -20,6 +23,7 @@ export default function ProductActions({
   stockCount,
   listingId,
   sellerId,
+  price,
 }: ProductActionsProps) {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isWishlisted, setIsWishlisted] = useState(false);
@@ -66,6 +70,17 @@ export default function ProductActions({
       redirectToLogin("complete a purchase");
       return;
     }
+    if (sellerId && sellerId === user.id) {
+      toast.info("You cannot buy your own listing");
+      return;
+    }
+    if (!isPurchasable(listingId) || price === undefined) {
+      toast.info("This is a demo listing", {
+        description: "Demo products cannot be bought. Try a listing from a real seller.",
+      });
+      return;
+    }
+    // Checkout runs on its own page (PayHere), which reserves stock and hands off to the gateway.
     router.push(`/checkout/${encodeURIComponent(listingSlug)}`);
   };
 

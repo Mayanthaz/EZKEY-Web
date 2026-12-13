@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Check, RefreshCw, X } from "lucide-react";
+import { toast } from "sonner";
 import {
+  ActionDialog,
   FilterSelect,
   PageHeader,
   Pagination,
@@ -12,109 +13,184 @@ import {
   TableState,
   tdClass,
   thClass,
+  type PendingAction,
 } from "@/components/admin/AdminKit";
+import { useAdmin } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
-import { adminFetch, dateTime, useAdminList } from "@/lib/admin/api";
+import { adminAction, adminFetch, can, dateTime, useAdminList } from "@/lib/admin/api";
 
 type VerificationRow = {
   id: string;
   user_id: string;
   status: string;
   application_status: string;
-  didit_session_id: string | null;
   verification_url: string | null;
   submitted_details: Record<string, unknown> | null;
   created_at: string;
   approved_at: string | null;
   rejected_at: string | null;
-  user: { username: string; display_name: string | null; role: string } | null;
+  rejection_reason: string | null;
+  admin_notes: string | null;
+  didit_approved: boolean;
+  user: { username: string; display_name: string | null; role: string; email: string | null; status: string } | null;
+  reviewer: { admin_name: string } | null;
 };
 
 const STATUSES = ["pending", "submitted", "verified", "rejected"];
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Didit sends a session here when it needs a person to decide. */
+const IN_REVIEW = "In Review";
 
-type RefreshResult = { status: string; application_status: string; warnings: string[] };
+type DiditRefresh = { status: string; application_status: string | null; warnings: string[] };
 
-/** Didit warning codes as readable text, e.g. DOB_MISMATCH_WITH_PROVIDED -> "dob mismatch with provided". */
-function readableWarnings(warnings: string[]) {
-  return warnings.map((w) => `• ${w.replace(/_/g, " ").toLowerCase()}`).join("\n");
+/** What Didit flagged, e.g. DOB_MISMATCH_WITH_PROVIDED -> "dob mismatch with provided". */
+function DiditFlags({ warnings }: { warnings: string[] }) {
+  if (!warnings.length) return <p>Didit did not list a specific reason.</p>;
+  return (
+    <ul className="list-disc space-y-0.5 pl-5">
+      {warnings.map((w) => (
+        <li key={w}>{w.replace(/_/g, " ").toLowerCase()}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Shows the business details the applicant entered, if any. */
+function Details({ details }: { details: Record<string, unknown> | null }) {
+  if (!details) return null;
+  const pick = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : null);
+  const items = [
+    ["Store", pick("store_name") ?? pick("storeName") ?? pick("business_name")],
+    ["Country", pick("country") ?? pick("payout_country")],
+    ["Payout", pick("payout_method")],
+  ].filter(([, v]) => v);
+  if (!items.length) return null;
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {items.map(([k, v]) => `${k}: ${v}`).join(" · ")}
+    </p>
+  );
 }
 
 export default function AdminVerificationsPage() {
+  const me = useAdmin();
+  const canReview = can(me, "kyc");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const { data, loading, error, reload } = useAdminList<VerificationRow>("/verifications", { page, status });
-
+  const [action, setAction] = useState<PendingAction | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const refresh = async (row: VerificationRow) => {
-    setBusyId(row.id);
+  /** Pulls the latest decision from Didit (covers a missed webhook, and local development). */
+  const fetchFromDidit = async (v: VerificationRow) => {
+    setBusyId(v.id);
     try {
-      const result = await adminFetch<RefreshResult>(`/verifications/${row.id}/refresh`, { method: "POST" });
-      toast.success(`Didit status: ${result.status}`);
-      await reload();
+      return await adminFetch<DiditRefresh>(`/verifications/${v.id}/refresh`, { method: "POST" });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Refresh failed");
+      toast.error(e instanceof Error ? e.message : "Could not load the session from Didit");
+      return null;
     } finally {
       setBusyId(null);
     }
   };
 
-  const decide = async (row: VerificationRow, decision: "approve" | "reject") => {
-    const name = row.user?.username ?? "this user";
-    const verb = decision === "approve" ? "Approve seller access for" : "Reject the seller application of";
-    // A session Didit sent to manual review is settled in Didit by this same click, after the
-    // admin has seen what Didit flagged.
-    let settleInDidit = false;
-    let message = `${verb} @${name}?`;
-    if (row.status === "In Review") {
-      setBusyId(row.id);
-      let latest: RefreshResult;
-      try {
-        latest = await adminFetch<RefreshResult>(`/verifications/${row.id}/refresh`, { method: "POST" });
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Could not load the session from Didit");
-        setBusyId(null);
-        return;
-      } finally {
-        setBusyId(null);
-      }
-      if (latest.status === "In Review") {
-        settleInDidit = true;
-        const flags = latest.warnings.length
-          ? `Didit flagged this identity check for manual review:\n${readableWarnings(latest.warnings)}\n\n`
-          : "Didit sent this identity check to manual review.\n\n";
-        message =
-          flags +
-          (decision === "approve"
-            ? `Approve it in Didit and give @${name} seller access?`
-            : `Decline it in Didit and reject @${name}'s application?`);
-      } else if (decision === "approve" && latest.status !== "Approved") {
-        toast.error(`Didit status is now "${latest.status}", so it cannot be approved.`);
-        await reload();
-        return;
-      }
-    }
-    if (!window.confirm(message)) return;
-    setBusyId(row.id);
-    try {
-      await adminFetch(`/verifications/${row.id}/decision`, {
-        method: "POST",
-        body: JSON.stringify({ decision, settleInDidit }),
-      });
-      toast.success(decision === "approve" ? `@${name} is now a verified seller` : `Rejected @${name}`);
-      await reload();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Action failed");
-    } finally {
-      setBusyId(null);
-    }
+  const refresh = async (v: VerificationRow) => {
+    const latest = await fetchFromDidit(v);
+    if (!latest) return;
+    toast.success(`Didit status: ${latest.status}`);
+    await reload();
   };
+
+  /** Approve or reject a session Didit left "In Review": the same click settles it in Didit. */
+  const reviewInDidit = async (v: VerificationRow, decision: "approve" | "reject") => {
+    const latest = await fetchFromDidit(v);
+    if (!latest) return;
+    if (latest.status !== IN_REVIEW) {
+      toast.info(`Didit status is now "${latest.status}".`);
+      await reload();
+      return;
+    }
+    const who = `@${v.user?.username ?? "applicant"}`;
+    const flags = (
+      <div className="space-y-2">
+        <p>Didit flagged this identity check for manual review:</p>
+        <DiditFlags warnings={latest.warnings} />
+      </div>
+    );
+    setAction(
+      decision === "approve"
+        ? {
+            title: `Approve ${who} in Didit and as a seller?`,
+            description: (
+              <div className="space-y-2">
+                {flags}
+                <p>Approving marks the check Approved in Didit, makes the account a verified seller, and notifies them.</p>
+              </div>
+            ),
+            confirmLabel: "Approve in Didit and as seller",
+            note: "optional",
+            notePlaceholder: "Internal note (not shown to the seller)",
+            run: (note) =>
+              adminAction(`/verifications/${v.id}/decision`, {
+                decision: "approve",
+                notes: note || null,
+                settleInDidit: true,
+              }),
+            successMessage: `${who} is now a verified seller`,
+          }
+        : {
+            title: `Decline ${who} in Didit and reject the application?`,
+            description: (
+              <div className="space-y-2">
+                {flags}
+                <p>The reason is sent to the applicant and saved on the Didit session. They can apply again.</p>
+              </div>
+            ),
+            confirmLabel: "Decline and reject",
+            destructive: true,
+            note: "required",
+            notePlaceholder: "e.g. The date of birth on the document does not match the application.",
+            run: (note) =>
+              adminAction(`/verifications/${v.id}/decision`, {
+                decision: "reject",
+                reason: note,
+                settleInDidit: true,
+              }),
+            successMessage: "Declined in Didit and rejected",
+          },
+    );
+  };
+
+  const approve = (v: VerificationRow) =>
+    setAction({
+      title: `Approve @${v.user?.username ?? "applicant"} as a seller?`,
+      description:
+        "Didit approved this identity check. Approving makes the account a verified seller, and they are notified.",
+      confirmLabel: "Approve seller",
+      note: "optional",
+      notePlaceholder: "Internal note (not shown to the seller)",
+      run: (note) => adminAction(`/verifications/${v.id}/decision`, { decision: "approve", notes: note || null }),
+      successMessage: `@${v.user?.username ?? "applicant"} is now a verified seller`,
+    });
+
+  const reject = (v: VerificationRow) =>
+    setAction({
+      title: `Reject @${v.user?.username ?? "applicant"}'s application?`,
+      description: "The reason is sent to the applicant. They can submit a new application.",
+      confirmLabel: "Reject application",
+      destructive: true,
+      note: "required",
+      notePlaceholder: "e.g. The name on the document does not match the account.",
+      run: (note) => adminAction(`/verifications/${v.id}/decision`, { decision: "reject", reason: note }),
+      successMessage: "Application rejected",
+    });
 
   return (
     <>
-      <PageHeader title="Seller KYC" description="Review seller verification applications." />
+      <PageHeader
+        title="Seller KYC"
+        description="Two steps: Didit checks the identity document, then an admin approves or rejects the seller."
+      />
       <FilterSelect label="statuses" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={STATUSES} />
 
       <TableCard>
@@ -124,9 +200,9 @@ export default function AdminVerificationsPage() {
               <tr>
                 <th className={thClass}>Applicant</th>
                 <th className={thClass}>Application</th>
-                <th className={thClass}>Provider status</th>
+                <th className={thClass}>Didit check</th>
                 <th className={thClass}>Submitted</th>
-                <th className={thClass}>Actions</th>
+                <th className={thClass}>Decision</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cyber-border">
@@ -135,34 +211,59 @@ export default function AdminVerificationsPage() {
                 <tr key={v.id} className="hover:bg-white/[0.02]">
                   <td className={tdClass}>
                     <p className="font-medium">{v.user?.display_name || v.user?.username || "Unknown"}</p>
-                    <p className="text-xs text-muted-foreground">@{v.user?.username} · {v.user?.role}</p>
+                    <p className="text-xs text-muted-foreground">
+                      @{v.user?.username} · {v.user?.role}
+                      {v.user?.status && v.user.status !== "active" && ` · ${v.user.status}`}
+                    </p>
+                    <p className="break-all text-xs text-muted-foreground/80">{v.user?.email}</p>
+                    <Details details={v.submitted_details} />
                   </td>
-                  <td className={tdClass}><StatusBadge value={v.application_status} /></td>
-                  <td className={`${tdClass} text-muted-foreground`}>{v.status}</td>
+                  <td className={tdClass}>
+                    <StatusBadge value={v.application_status} />
+                    {v.reviewer && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        by {v.reviewer.admin_name} · {dateTime(v.approved_at ?? v.rejected_at)}
+                      </p>
+                    )}
+                    {v.rejection_reason && <p className="mt-1 max-w-[16rem] text-xs text-red-400">{v.rejection_reason}</p>}
+                  </td>
+                  <td className={tdClass}>
+                    <p className={v.didit_approved ? "text-neon-green" : "text-muted-foreground"}>{v.status}</p>
+                    {!v.didit_approved && v.status === "Approved" && (
+                      <p className="text-xs text-red-400">Not a real Didit check</p>
+                    )}
+                  </td>
                   <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{dateTime(v.created_at)}</td>
                   <td className={tdClass}>
-                    <div className="flex gap-2">
-                      {/* Two-stage verification: approve only after Didit approved the identity check
-                          (the backend enforces this too). */}
-                      {v.application_status !== "verified" && (v.status === "Approved" || v.status === "In Review") && (
-                        <Button size="sm" variant="outline" disabled={busyId === v.id} className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => decide(v, "approve")}>
-                          <Check className="h-3.5 w-3.5" /> {v.status === "In Review" ? "Review & approve" : "Approve"}
-                        </Button>
-                      )}
-                      {v.application_status !== "verified" && v.status !== "Approved" && v.status !== "In Review" && (
-                        <span className="self-center text-xs text-muted-foreground">Waiting for Didit</span>
-                      )}
-                      {v.application_status !== "rejected" && (
-                        <Button size="sm" variant="outline" disabled={busyId === v.id} className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => decide(v, "reject")}>
-                          <X className="h-3.5 w-3.5" /> Reject
-                        </Button>
-                      )}
-                      {v.didit_session_id && UUID_RE.test(v.didit_session_id) && (
-                        <Button size="sm" variant="ghost" disabled={busyId === v.id} title="Refresh status from Didit" aria-label="Refresh status from Didit" onClick={() => refresh(v)}>
-                          <RefreshCw className={`h-3.5 w-3.5 ${busyId === v.id ? "animate-spin" : ""}`} />
-                        </Button>
-                      )}
-                    </div>
+                    {canReview ? (
+                      <div className="flex flex-wrap gap-2">
+                        {v.application_status !== "verified" && v.didit_approved && (
+                          <Button size="sm" variant="outline" className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => approve(v)}>
+                            <Check className="h-3.5 w-3.5" /> Approve
+                          </Button>
+                        )}
+                        {v.application_status !== "verified" && !v.didit_approved && v.status === IN_REVIEW && (
+                          <Button size="sm" variant="outline" disabled={busyId === v.id} className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => reviewInDidit(v, "approve")}>
+                            <Check className="h-3.5 w-3.5" /> Review &amp; approve
+                          </Button>
+                        )}
+                        {v.application_status !== "verified" && !v.didit_approved && v.status !== IN_REVIEW && (
+                          <span className="self-center text-xs text-muted-foreground">Waiting for Didit</span>
+                        )}
+                        {v.application_status !== "rejected" && (
+                          <Button size="sm" variant="outline" disabled={busyId === v.id} className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => (v.status === IN_REVIEW ? reviewInDidit(v, "reject") : reject(v))}>
+                            <X className="h-3.5 w-3.5" /> Reject
+                          </Button>
+                        )}
+                        {v.application_status !== "verified" && (
+                          <Button size="sm" variant="ghost" disabled={busyId === v.id} title="Refresh status from Didit" aria-label="Refresh status from Didit" onClick={() => refresh(v)}>
+                            <RefreshCw className={`h-3.5 w-3.5 ${busyId === v.id ? "animate-spin" : ""}`} />
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -171,6 +272,8 @@ export default function AdminVerificationsPage() {
         </div>
         <Pagination page={page} pageSize={data?.pageSize ?? 20} total={data?.total ?? 0} onPage={setPage} />
       </TableCard>
+
+      <ActionDialog action={action} onClose={() => setAction(null)} onDone={reload} />
     </>
   );
 }

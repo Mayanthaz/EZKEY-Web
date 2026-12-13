@@ -89,19 +89,25 @@ export default function RootLayout({
           <SupabaseAuthErrorRedirect />
         </Suspense>
         <TooltipProvider>
-          <HideOnAdmin>
-            <Navbar />
-          </HideOnAdmin>
+          {/* HideOnAdmin reads the pathname, which is request-time data on dynamic routes
+              ([id], [slug], [handle]), so it must sit inside Suspense (cacheComponents). */}
+          <Suspense fallback={null}>
+            <HideOnAdmin>
+              <Navbar />
+            </HideOnAdmin>
+          </Suspense>
           {/* overflow-x-clip: decorative glows can never widen the page on phones
               (which would make mobile browsers zoom out). Unlike overflow-hidden,
               clip keeps position: sticky working. */}
           <main className="min-h-screen overflow-x-clip">{children}</main>
-          <HideOnAdmin alsoHideOn={["/dashboard"]}>
-            <Footer />
-          </HideOnAdmin>
-          <HideOnAdmin>
-            <ChatbotFab />
-          </HideOnAdmin>
+          <Suspense fallback={null}>
+            <HideOnAdmin alsoHideOn={["/dashboard"]}>
+              <Footer />
+            </HideOnAdmin>
+            <HideOnAdmin>
+              <ChatbotFab />
+            </HideOnAdmin>
+          </Suspense>
           <Toaster richColors theme="dark" />
         </TooltipProvider>
       </body>

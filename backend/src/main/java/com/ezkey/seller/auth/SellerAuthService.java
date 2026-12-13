@@ -123,9 +123,9 @@ public class SellerAuthService {
     cache.entrySet().removeIf(e -> e.getValue().user().id().equals(userId));
   }
 
-  /** The two-stage rule: only an admin-approved seller (or an admin) passes. */
+  /** The two-stage rule: only an admin-approved seller passes. */
   public static boolean isSellerAllowed(String role, String applicationStatus) {
-    return "seller".equals(role) || "admin".equals(role) || "verified".equals(applicationStatus);
+    return "seller".equals(role) || "verified".equals(applicationStatus);
   }
 
   /** A suspended or banned account never gets seller access, whatever its role. */

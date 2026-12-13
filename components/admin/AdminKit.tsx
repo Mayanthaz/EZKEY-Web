@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 /** Small shared building blocks for the admin pages. */
@@ -53,6 +63,21 @@ const STATUS_STYLES: Record<string, string> = {
   disputed: "bg-red-500/10 text-red-400 border-red-500/30",
   removed: "bg-red-500/10 text-red-400 border-red-500/30",
   sold_out: "bg-red-500/10 text-red-400 border-red-500/30",
+  approved: "bg-neon-blue/10 text-neon-blue border-neon-blue/30",
+  held: "bg-neon-blue/10 text-neon-blue border-neon-blue/30",
+  released: "bg-neon-green/10 text-neon-green border-neon-green/30",
+  succeeded: "bg-neon-green/10 text-neon-green border-neon-green/30",
+  actioned: "bg-neon-green/10 text-neon-green border-neon-green/30",
+  dismissed: "bg-white/5 text-muted-foreground border-white/10",
+  suspended: "bg-neon-orange/10 text-neon-orange border-neon-orange/30",
+  banned: "bg-red-500/10 text-red-400 border-red-500/30",
+  disabled: "bg-white/5 text-muted-foreground border-white/10",
+  failed: "bg-red-500/10 text-red-400 border-red-500/30",
+  super_admin: "bg-neon-pink/10 text-neon-pink border-neon-pink/30",
+  moderator: "bg-neon-purple/10 text-neon-purple border-neon-purple/30",
+  finance: "bg-neon-green/10 text-neon-green border-neon-green/30",
+  support: "bg-neon-blue/10 text-neon-blue border-neon-blue/30",
+  inactive: "bg-white/5 text-muted-foreground border-white/10",
 };
 
 export function StatusBadge({ value }: { value: string | null | undefined }) {
@@ -238,3 +263,99 @@ export function TableCard({ children }: { children: React.ReactNode }) {
 
 export const thClass = "px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground whitespace-nowrap";
 export const tdClass = "px-4 py-3 text-sm align-middle";
+
+/** A workflow step the admin confirms, optionally with a note (reason) that the database records. */
+export type PendingAction = {
+  title: string;
+  description?: React.ReactNode;
+  confirmLabel: string;
+  destructive?: boolean;
+  /** "required": the step needs a reason; "optional": a note may be added; omitted: no note box. */
+  note?: "required" | "optional";
+  notePlaceholder?: string;
+  run: (note: string) => Promise<unknown>;
+  successMessage: string;
+};
+
+/**
+ * Confirmation dialog for admin workflow actions. Shows the database's error message if the step
+ * is refused (wrong state, missing permission, ...), and calls onDone after it succeeds.
+ */
+export function ActionDialog({
+  action,
+  onClose,
+  onDone,
+}: {
+  action: PendingAction | null;
+  onClose: () => void;
+  onDone: () => void | Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNote("");
+    setError(null);
+    setBusy(false);
+  }, [action]);
+
+  const missingNote = action?.note === "required" && note.trim() === "";
+
+  const confirm = async () => {
+    if (!action || missingNote) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await action.run(note.trim());
+      toast.success(action.successMessage);
+      onClose();
+      await onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!action} onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="border-cyber-border bg-cyber-card">
+        <DialogHeader>
+          <DialogTitle>{action?.title}</DialogTitle>
+          {action?.description && <DialogDescription asChild><div>{action.description}</div></DialogDescription>}
+        </DialogHeader>
+        {action?.note && (
+          <div>
+            <p className="mb-1 text-xs text-muted-foreground">
+              {action.note === "required" ? "Reason (sent to the user and kept in the audit log)" : "Note (optional)"}
+            </p>
+            <Textarea
+              value={note}
+              maxLength={2000}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={action.notePlaceholder ?? "Explain the decision…"}
+              className="border-white/10 bg-white/[0.03]"
+            />
+          </div>
+        )}
+        {error && (
+          <p className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            onClick={confirm}
+            disabled={busy || missingNote}
+            className={action?.destructive ? "bg-red-600 text-white hover:bg-red-700" : undefined}
+          >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {action?.confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

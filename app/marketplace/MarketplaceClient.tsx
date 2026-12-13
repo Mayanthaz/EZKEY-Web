@@ -17,6 +17,8 @@ import {
 import { MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
 import type { MarketListing } from "@/lib/listings";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
+import StoreLink from "@/components/marketplace/StoreLink";
+import { storeName } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +102,7 @@ export default function MarketplaceClient({
           l.title.toLowerCase().includes(q) ||
           l.category_name.toLowerCase().includes(q) ||
           l.seller_name.toLowerCase().includes(q) ||
+          l.store_name.toLowerCase().includes(q) ||
           platformLabel(l.platform).toLowerCase().includes(q) ||
           l.tags.some((t) => t.toLowerCase().includes(q))
       );
@@ -499,11 +502,9 @@ export default function MarketplaceClient({
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
-                              {listing.seller_name.charAt(0).toUpperCase() || "S"}
+                              {storeName(listing).charAt(0).toUpperCase() || "S"}
                             </div>
-                            <span className="text-xs text-muted-foreground">
-                              {listing.seller_name}
-                            </span>
+                            <StoreLink listing={listing} showSeller className="text-xs text-muted-foreground" />
                             <BadgeCheck className="w-3 h-3 text-neon-blue" />
                           </div>
                           <div className="flex items-center gap-1">
@@ -590,11 +591,9 @@ export default function MarketplaceClient({
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-center gap-2">
                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
-                              {listing.seller_name.charAt(0).toUpperCase() || "S"}
+                              {storeName(listing).charAt(0).toUpperCase() || "S"}
                             </div>
-                            <span className="text-xs text-muted-foreground">
-                              {listing.seller_name}
-                            </span>
+                            <StoreLink listing={listing} showSeller className="text-xs text-muted-foreground" />
                             <BadgeCheck className="w-3 h-3 text-neon-blue" />
                           </div>
                           <div>

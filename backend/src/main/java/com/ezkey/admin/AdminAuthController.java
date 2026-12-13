@@ -24,12 +24,10 @@ public class AdminAuthController {
   public record LoginRequest(String email, String password) {}
 
   private final AdminAuthService auth;
-  private final AdminAuditService audit;
   private final AppProperties props;
 
-  public AdminAuthController(AdminAuthService auth, AdminAuditService audit, AppProperties props) {
+  public AdminAuthController(AdminAuthService auth, AppProperties props) {
     this.auth = auth;
-    this.audit = audit;
     this.props = props;
   }
 
@@ -43,9 +41,8 @@ public class AdminAuthController {
       throw new AdminException(400, "BAD_REQUEST", "Email and password are required.");
     }
     AdminAuthService.Session session = auth.login(email, password, clientIp(request));
+    // The database records last_login_at and the "admin.login" audit entry (admin_record_login).
     setSessionCookies(response, session);
-    audit.record(session.user(), "admin.login", "session", session.user().id(), Map.of(),
-        clientIp(request));
     return Map.of("admin", session.user());
   }
 

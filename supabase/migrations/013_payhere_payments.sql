@@ -2,7 +2,7 @@ BEGIN;
 
 -- ============================================================
 -- EZKEY Digital Marketplace
--- Migration 008: PayHere payments
+-- Migration 013: PayHere payments
 --
 --   * 'payhere' becomes a valid payment method for escrow and payments.
 --   * Escrow rows get a 'cancelled' status for unpaid orders that are abandoned.

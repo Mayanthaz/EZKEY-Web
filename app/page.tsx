@@ -1,4 +1,5 @@
 import Link from "next/link";
+import StoreLink from "@/components/marketplace/StoreLink";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import {
   Zap,
@@ -254,9 +255,7 @@ export default function HomePage() {
                       <div className="w-5 h-5 rounded-full bg-gradient-to-br from-neon-purple to-neon-blue flex items-center justify-center text-[8px] font-bold text-white">
                         {listing.seller_name[0]}
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {listing.seller_name}
-                      </span>
+                      <StoreLink listing={listing} className="text-xs text-muted-foreground" />
                       <BadgeCheck className="w-3 h-3 text-neon-blue" />
                     </div>
                     <div className="flex items-center gap-1">

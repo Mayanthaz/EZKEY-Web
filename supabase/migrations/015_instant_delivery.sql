@@ -2,7 +2,7 @@ BEGIN;
 
 -- ============================================================
 -- EZKEY Digital Marketplace
--- Migration 010: instant delivery from the seller's key vault
+-- Migration 015: instant delivery from the seller's key vault
 --
 -- After PayHere confirms a payment, the backend delivers an "instant" listing's
 -- keys / account details straight from the seller's encrypted vault:
@@ -24,6 +24,9 @@ BEGIN;
 -- status alone is not trusted: the old "Users can update own orders" policy lets a buyer
 -- change their own order's status. payments is written only by the backend (enforced
 -- below).
+--
+-- Requires 010_dispute_workflow (orders.delivered_at, which starts the buyer's
+-- dispute window and the automatic release after it).
 --
 -- Safe to run more than once.
 -- ============================================================
@@ -201,6 +204,7 @@ BEGIN
   UPDATE public.orders
      SET status = 'delivered',
          delivery_data = p_delivery_data,
+         delivered_at = NOW(),  -- starts the dispute window (010_dispute_workflow)
          updated_at = NOW()
    WHERE id = p_order_id;
 

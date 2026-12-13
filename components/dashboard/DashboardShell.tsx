@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Wallet,
   Package,
+  Scale,
 } from "lucide-react";
 import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,6 +23,7 @@ const buyerLinks = [
   { href: "/dashboard/buyer", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/buyer/orders", label: "My orders", icon: ShoppingCart },
   { href: "/dashboard/buyer/keys", label: "My keys", icon: Key },
+  { href: "/dashboard/buyer/disputes", label: "Disputes", icon: Scale },
   { href: "/dashboard/buyer/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/buyer/settings", label: "Settings", icon: Settings },
 ];
@@ -30,6 +32,7 @@ const sellerLinks = [
   { href: "/dashboard/seller", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/seller/listings", label: "Listings", icon: ShoppingBag },
   { href: "/dashboard/seller/orders", label: "Orders", icon: Package },
+  { href: "/dashboard/seller/disputes", label: "Disputes", icon: Scale },
   { href: "/dashboard/seller/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/seller/payouts", label: "Payouts", icon: Wallet },
   { href: "/dashboard/seller/settings", label: "Settings", icon: Settings },
