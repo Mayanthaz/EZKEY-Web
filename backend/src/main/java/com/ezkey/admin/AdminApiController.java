@@ -57,12 +57,14 @@ public class AdminApiController {
   private final AdminDataClient data;
   private final AdminAuditService audit;
   private final SellerAuthService sellerAuth;
+  private final DiditService didit;
 
   public AdminApiController(
-      AdminDataClient data, AdminAuditService audit, SellerAuthService sellerAuth) {
+      AdminDataClient data, AdminAuditService audit, SellerAuthService sellerAuth, DiditService didit) {
     this.data = data;
     this.audit = audit;
     this.sellerAuth = sellerAuth;
+    this.didit = didit;
   }
 
   // ================================================================ dashboard
@@ -208,7 +210,7 @@ public class AdminApiController {
       @RequestParam(defaultValue = "20") int pageSize,
       @RequestParam(required = false) String status) {
     StringBuilder query = new StringBuilder(
-        "select=id,user_id,status,application_status,verification_url,submitted_details,"
+        "select=id,user_id,status,application_status,didit_session_id,verification_url,submitted_details,"
             + "created_at,approved_at,rejected_at,user:profiles!seller_verifications_user_id_fkey(username,display_name,role)"
             + "&order=created_at.desc");
     if (status != null && !status.isBlank()) {
@@ -226,16 +228,33 @@ public class AdminApiController {
     requireUuid(id);
     String decision = requireIn(str(body.get("decision")), Set.of("approve", "reject"), "decision");
     boolean approve = decision.equals("approve");
+    // Set when the admin has reviewed Didit's flags and wants an "In Review" session settled in
+    // Didit as part of this decision (the API form of approving/declining it in Didit's console).
+    boolean settleInDidit = Boolean.TRUE.equals(body.get("settleInDidit"));
 
-    JsonNode existing =
-        data.rows("seller_verifications",
-            "select=id,user_id,application_status,status,workflow_id,didit_session_id&id=eq." + id
-                + "&limit=1");
-    if (existing.isEmpty()) {
-      throw new AdminException(404, "NOT_FOUND", "Verification not found.");
-    }
+    JsonNode existing = loadVerification(id);
     String userId = existing.get(0).path("user_id").asText();
     requireUuid(userId);
+
+    if (settleInDidit && hasRealDiditSession(existing.get(0))) {
+      String sessionId = existing.get(0).path("didit_session_id").asText();
+      String current = syncFromDidit(id, existing.get(0)).status();
+      if (DIDIT_IN_REVIEW.equals(current)) {
+        String who = admin.email() != null ? admin.email() : admin.id();
+        try {
+          didit.updateStatus(sessionId, approve ? "Approved" : "Declined",
+              (approve ? "Approved" : "Declined") + " by EZKEY admin " + who + " after manual review.");
+        } catch (DiditService.DiditException e) {
+          throw new AdminException(502, "DIDIT_UPDATE_FAILED",
+              "Didit did not accept the status change. Try again, or settle it in the Didit console.");
+        }
+        audit.record(admin, "verification.didit_" + (approve ? "approved" : "declined"),
+            "seller_verification", id, Map.of("user_id", userId, "didit_session_id", sessionId),
+            AdminAuthController.clientIp(request));
+        syncFromDidit(id, existing.get(0));
+      }
+      existing = loadVerification(id);
+    }
 
     // Two-stage verification: an admin can only approve after Didit's identity check passed.
     if (approve && !passedDiditCheck(existing.get(0))) {
@@ -269,6 +288,93 @@ public class AdminApiController {
     audit.record(admin, "verification." + decision, "seller_verification", id,
         Map.of("user_id", userId), AdminAuthController.clientIp(request));
     return Map.of("ok", true, "application_status", patch.get("application_status"));
+  }
+
+  /**
+   * Pulls the session's latest decision from Didit into seller_verifications. Didit's webhook
+   * does this in production; this lets an admin refresh a row when the webhook cannot reach the
+   * server (local development) or was missed. Returns Didit's flags so the admin can see why a
+   * session went to "In Review".
+   */
+  @PostMapping("/verifications/{id}/refresh")
+  public Map<String, Object> refreshVerification(@PathVariable String id, HttpServletRequest request) {
+    admin(request);
+    requireUuid(id);
+    JsonNode row = loadVerification(id).get(0);
+    if (!hasRealDiditSession(row)) {
+      throw new AdminException(409, "NO_DIDIT_SESSION", "This application has no Didit session to refresh.");
+    }
+    DiditSync sync = syncFromDidit(id, row);
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("status", sync.status());
+    out.put("application_status", sync.applicationStatus());
+    out.put("warnings", sync.warnings());
+    return out;
+  }
+
+  static final String DIDIT_IN_REVIEW = "In Review";
+
+  record DiditSync(String status, String applicationStatus, List<String> warnings) {}
+
+  private JsonNode loadVerification(String id) {
+    JsonNode rows =
+        data.rows("seller_verifications",
+            "select=id,user_id,application_status,status,workflow_id,didit_session_id&id=eq." + id
+                + "&limit=1");
+    if (rows.isEmpty()) {
+      throw new AdminException(404, "NOT_FOUND", "Verification not found.");
+    }
+    return rows;
+  }
+
+  /** Records made by tests or the removed self-approval route have no session in Didit. */
+  static boolean hasRealDiditSession(JsonNode verification) {
+    String sessionId = verification.path("didit_session_id").asText("");
+    return UUID.matcher(sessionId).matches()
+        && !SELF_APPROVED_WORKFLOW.equals(verification.path("workflow_id").asText(""));
+  }
+
+  private DiditSync syncFromDidit(String id, JsonNode row) {
+    String sessionId = row.path("didit_session_id").asText();
+    com.ezkey.didit.DiditModels.Fetched<com.ezkey.didit.DiditModels.DecisionResponse> fetched;
+    try {
+      fetched = didit.retrieveDecision(sessionId);
+    } catch (RuntimeException e) {
+      throw new AdminException(502, "DIDIT_UNAVAILABLE", "Could not load this session from Didit. Try again in a moment.");
+    }
+    String status = fetched.data().status() != null ? fetched.data().status() : row.path("status").asText(null);
+    String applicationStatus = row.path("application_status").asText("pending");
+
+    Map<String, Object> patch = new LinkedHashMap<>();
+    patch.put("status", status);
+    patch.put("raw_decision", fetched.raw());
+    // Only an open application follows Didit; an admin's verified/rejected decision stands.
+    if ("pending".equals(applicationStatus) || "submitted".equals(applicationStatus)) {
+      applicationStatus = DiditService.mapDiditStatusToVerificationStatus(status);
+      patch.put("application_status", applicationStatus);
+      if ("rejected".equals(applicationStatus)) patch.put("rejected_at", Instant.now().toString());
+    }
+    data.patch("seller_verifications", "id=eq." + id, patch);
+    return new DiditSync(status, applicationStatus, diditWarnings(fetched.raw()));
+  }
+
+  /** The distinct warning codes Didit attached to any check (ID, liveness, face match, ...). */
+  static List<String> diditWarnings(JsonNode decision) {
+    List<String> out = new ArrayList<>();
+    if (decision == null) return out;
+    decision.fields().forEachRemaining(field -> {
+      JsonNode value = field.getValue();
+      if (value.isObject()) addWarnings(value, out);
+      else if (value.isArray()) value.forEach(check -> addWarnings(check, out));
+    });
+    return out;
+  }
+
+  private static void addWarnings(JsonNode check, List<String> out) {
+    for (JsonNode warning : check.path("warnings")) {
+      String code = warning.path("risk").asText("");
+      if (!code.isBlank() && !out.contains(code)) out.add(code);
+    }
   }
 
   /**
