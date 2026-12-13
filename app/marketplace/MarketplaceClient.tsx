@@ -14,8 +14,8 @@ import {
   Grid3X3,
   LayoutList,
 } from "lucide-react";
-import { MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
-import type { MarketListing } from "@/lib/listings";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import type { Category, MarketListing } from "@/lib/listings";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import StoreLink from "@/components/marketplace/StoreLink";
 import { storeName } from "@/lib/store";
@@ -39,6 +39,7 @@ type ViewMode = "grid" | "list";
 
 type Props = {
   listings: MarketListing[];
+  categories: Pick<Category, "slug" | "name">[];
   initialQuery?: string;
   initialCategory?: string | null;
   initialPlatform?: string | null;
@@ -49,6 +50,7 @@ const platformLabel = (platform: string) =>
 
 export default function MarketplaceClient({
   listings,
+  categories,
   initialQuery = "",
   initialCategory = null,
   initialPlatform = null,
@@ -291,7 +293,7 @@ export default function MarketplaceClient({
                     Category
                   </h4>
                   <div className="space-y-1">
-                    {MOCK_CATEGORIES.map((cat) => (
+                    {categories.map((cat) => (
                       <Button
                         key={cat.slug}
                         variant="ghost"
