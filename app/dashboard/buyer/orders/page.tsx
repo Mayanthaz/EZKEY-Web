@@ -33,6 +33,12 @@ import {
 
 const TABS = ["all", "paid", "delivered", "completed", "disputed", "refunded"];
 
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  pending: "awaiting payment",
+  paid: "paid – awaiting delivery",
+  processing: "processing",
+};
+
 export default function BuyerOrdersPage() {
   const [orders, setOrders] = useState<BuyerOrderRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +166,7 @@ export default function BuyerOrdersPage() {
                     variant={order.status === "disputed" ? "destructive" : order.status === "completed" ? "default" : "outline"}
                     className="text-[10px] font-bold capitalize"
                   >
-                    {order.status}
+                    {ORDER_STATUS_LABEL[order.status] ?? order.status}
                   </Badge>
                   {order.status === "delivered" && order.can_dispute && (
                     <p className="mt-1 text-[10px] text-muted-foreground">

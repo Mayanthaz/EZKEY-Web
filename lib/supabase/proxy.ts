@@ -5,7 +5,9 @@ import { hasEnvVars } from "../utils";
 function isProtectedPath(pathname: string) {
   return (
     pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/protected")
+    pathname.startsWith("/protected") ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/payment")
   );
 }
 

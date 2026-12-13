@@ -24,6 +24,7 @@ public class AppProperties {
   private Cors cors = new Cors();
   private Cookies cookies = new Cookies();
   private Seller seller = new Seller();
+  private PayHere payhere = new PayHere();
 
   /** Port of {@code hasEnvVars} in {@code lib/utils.ts}. */
   public boolean hasEnvVars() {
@@ -85,6 +86,14 @@ public class AppProperties {
 
   public void setSeller(Seller seller) {
     this.seller = seller;
+  }
+
+  public PayHere getPayhere() {
+    return payhere;
+  }
+
+  public void setPayhere(PayHere payhere) {
+    this.payhere = payhere;
   }
 
   public static class Supabase {
@@ -218,6 +227,121 @@ public class AppProperties {
 
     public void setKeyEncryptionSecret(String keyEncryptionSecret) {
       this.keyEncryptionSecret = keyEncryptionSecret;
+    }
+  }
+
+  /** PayHere payment gateway ({@code PAYHERE_*} environment variables). */
+  public static class PayHere {
+    private String mode = "sandbox";
+    private String merchantId = "";
+    private String merchantSecret = "";
+    private String appId = "";
+    private String appSecret = "";
+    private String notifyUrl = "";
+    private String allowedCurrencies = "LKR,USD";
+    private int orderExpiryMinutes = 30;
+    private int maxPendingOrdersPerBuyer = 3;
+
+    public boolean isLive() {
+      return "live".equalsIgnoreCase(mode == null ? "" : mode.trim());
+    }
+
+    /** Merchant ID and secret are both set. */
+    public boolean isConfigured() {
+      return notBlank(merchantId) && notBlank(merchantSecret);
+    }
+
+    /** Retrieval API credentials are set. */
+    public boolean hasApiCredentials() {
+      return notBlank(appId) && notBlank(appSecret);
+    }
+
+    public String baseUrl() {
+      // The live host must include "www" (PayHere error PH-0022 otherwise).
+      return isLive() ? "https://www.payhere.lk" : "https://sandbox.payhere.lk";
+    }
+
+    public String checkoutUrl() {
+      return baseUrl() + "/pay/checkout";
+    }
+
+    public List<String> allowedCurrenciesList() {
+      return Arrays.stream((allowedCurrencies == null ? "" : allowedCurrencies).split(","))
+          .map(v -> v.trim().toUpperCase(java.util.Locale.ROOT))
+          .filter(v -> !v.isEmpty())
+          .toList();
+    }
+
+    public String getMode() {
+      return mode;
+    }
+
+    public void setMode(String mode) {
+      this.mode = mode;
+    }
+
+    public String getMerchantId() {
+      return merchantId == null ? "" : merchantId.trim();
+    }
+
+    public void setMerchantId(String merchantId) {
+      this.merchantId = merchantId;
+    }
+
+    public String getMerchantSecret() {
+      return merchantSecret == null ? "" : merchantSecret.trim();
+    }
+
+    public void setMerchantSecret(String merchantSecret) {
+      this.merchantSecret = merchantSecret;
+    }
+
+    public String getAppId() {
+      return appId == null ? "" : appId.trim();
+    }
+
+    public void setAppId(String appId) {
+      this.appId = appId;
+    }
+
+    public String getAppSecret() {
+      return appSecret == null ? "" : appSecret.trim();
+    }
+
+    public void setAppSecret(String appSecret) {
+      this.appSecret = appSecret;
+    }
+
+    public String getNotifyUrl() {
+      return notifyUrl == null ? "" : notifyUrl.trim();
+    }
+
+    public void setNotifyUrl(String notifyUrl) {
+      this.notifyUrl = notifyUrl;
+    }
+
+    public String getAllowedCurrencies() {
+      return allowedCurrencies;
+    }
+
+    public void setAllowedCurrencies(String allowedCurrencies) {
+      this.allowedCurrencies = allowedCurrencies;
+    }
+
+    public int getOrderExpiryMinutes() {
+      return Math.max(10, orderExpiryMinutes);
+    }
+
+    public void setOrderExpiryMinutes(int orderExpiryMinutes) {
+      this.orderExpiryMinutes = orderExpiryMinutes;
+    }
+
+    public int getMaxPendingOrdersPerBuyer() {
+      return Math.max(1, maxPendingOrdersPerBuyer);
+    }
+
+    public void setMaxPendingOrdersPerBuyer(int maxPendingOrdersPerBuyer) {
+      this.maxPendingOrdersPerBuyer = maxPendingOrdersPerBuyer;
     }
   }
 }

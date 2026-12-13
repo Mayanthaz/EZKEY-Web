@@ -127,6 +127,20 @@ export function OrderFulfilmentDialog({
               Delivered. The money stays in escrow until the buyer confirms the key works.
             </p>
 
+            {order.delivery_data?.method === "instant" &&
+              Array.isArray(order.delivery_data.masked_keys) && (
+                <div>
+                  <p className="sd-field-label">Delivered automatically from your key vault</p>
+                  <div className="max-h-40 space-y-1.5 overflow-y-auto">
+                    {order.delivery_data.masked_keys.map((k: string, idx: number) => (
+                      <div key={idx} className="sd-well px-3 py-2.5 font-mono text-xs">
+                        <span className="truncate">{k}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             {order.delivery_data?.keys && order.delivery_data.keys.length > 0 && (
               <div>
                 <p className="sd-field-label">Delivered keys</p>
