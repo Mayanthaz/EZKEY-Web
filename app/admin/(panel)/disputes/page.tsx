@@ -70,9 +70,7 @@ const OUTCOMES: { value: Outcome; label: string; effect: (d: AdminDispute) => st
     label: "Refund the buyer",
     effect: (d) =>
       `Escrow of ${money(d.escrow?.amount)} is refunded and the order is marked refunded. Delivered keys are revoked; reserved keys go back to stock.` +
-      (d.escrow?.payment_method === "balance"
-        ? " The buyer's EZKEY balance is credited."
-        : " Refund the card/PayPal payment in the payment provider."),
+      " The buyer's EZKEY balance is credited with the amount (PayHere payments too; no card refund is needed).",
   },
   {
     value: "release_seller",

@@ -17,9 +17,10 @@ import { Label } from "@/components/ui/label";
 import { backendFetch } from "@/lib/backend-fetch";
 import { formatUsd } from "@/lib/buyer";
 import { cn } from "@/lib/utils";
+import { BillingFields } from "@/components/checkout/BillingFields";
 import {
-  BILLING_FIELDS,
   billingErrors,
+  isBillingComplete,
   submitToPayHere,
   useBilling,
   type BillingErrors,
@@ -45,14 +46,14 @@ export function TopUpDialog({
   suggested?: number;
 }) {
   const [amount, setAmount] = useState("");
-  const [billing, setBilling] = useBilling();
+  const [billing, setBilling, billingSaved] = useBilling();
   const [errors, setErrors] = useState<BillingErrors & { amount?: string }>({});
   const [busy, setBusy] = useState(false);
 
   const shown = amount || (suggested ? Math.max(1, Math.ceil(suggested)).toString() : "");
   const value = Number(shown);
   const valid = AMOUNT.test(shown.trim()) && value >= 1 && value <= 500;
-  const billingComplete = BILLING_FIELDS.every((f) => billing[f.key].trim() !== "");
+  const billingComplete = isBillingComplete(billing);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,28 +147,19 @@ export function TopUpDialog({
               <div>
                 <p className="text-sm font-medium">Billing details</p>
                 <p className="text-xs text-muted-foreground">
-                  Required by PayHere. Your receipt goes to your account e-mail.
+                  {billingSaved
+                    ? "Saved from your last payment."
+                    : "Required by PayHere. Saved for next time; your receipt goes to your account e-mail."}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                {BILLING_FIELDS.map((f) => (
-                  <div key={f.key} className={f.half ? "col-span-2 sm:col-span-1" : "col-span-2"}>
-                    <Label htmlFor={`topup-${f.key}`}>{f.label}</Label>
-                    <Input
-                      id={`topup-${f.key}`}
-                      name={f.key}
-                      autoComplete={f.autoComplete}
-                      required
-                      maxLength={f.key === "address" ? 100 : 50}
-                      value={billing[f.key]}
-                      onChange={(e) => setBilling((b) => ({ ...b, [f.key]: e.target.value }))}
-                      aria-invalid={errors[f.key] ? true : undefined}
-                      className="mt-1.5"
-                    />
-                    {errors[f.key] && <p className="text-xs text-red-400 mt-1">{errors[f.key]}</p>}
-                  </div>
-                ))}
-              </div>
+              <BillingFields
+                billing={billing}
+                setBilling={setBilling}
+                errors={errors}
+                saved={billingSaved}
+                idPrefix="topup-"
+                compact
+              />
             </div>
 
             <p className="text-xs text-muted-foreground">

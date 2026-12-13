@@ -45,7 +45,7 @@ public class SellerSettingsService {
     out.put("business_email",
         Rows.text(vendor, "business_email", seller.email() == null ? "" : seller.email()));
     out.put("bio", Rows.text(profile, "bio", ""));
-    out.put("payout_method", Rows.text(vendor, "payout_method", "stripe"));
+    out.put("payout_method", Rows.text(vendor, "payout_method", "bank_transfer"));
     out.put("paypal_email", Rows.text(vendor, "paypal_email", ""));
     out.put("bank_account_info", maskBank(readBank(vendor, seller.id())));
     return out;
@@ -77,6 +77,13 @@ public class SellerSettingsService {
     data.patch("profiles", "id=eq." + seller.id(),
         Map.of("bio", input.bio() == null ? "" : input.bio()));
     return get(seller);
+  }
+
+  /** The seller's saved bank details (decrypted), or "" when none are saved. */
+  public String savedBankDetails(String sellerId) {
+    JsonNode vendor = data.firstRow("vendor_details",
+        "select=bank_info&user_id=eq." + SellerDataClient.uuid(sellerId));
+    return readBank(vendor, sellerId);
   }
 
   private String readBank(JsonNode vendor, String sellerId) {

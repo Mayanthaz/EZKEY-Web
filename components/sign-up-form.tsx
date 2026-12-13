@@ -4,6 +4,7 @@ import { cn, hasEnvVars } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useOAuthProviderStatus, type OAuthProvider } from "@/components/auth/use-oauth-provider-status";
 import Link from "next/link";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Gamepad2, Mail, Lock, User, Loader2, Eye, EyeOff, AlertCircle } from "lucide-react";
@@ -34,12 +35,8 @@ export function SignUpForm({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const redirectedFrom = params.get("redirectedFrom");
-    if (
-      redirectedFrom &&
-      redirectedFrom.startsWith("/") &&
-      !redirectedFrom.startsWith("//")
-    ) {
-      setRedirectPath(redirectedFrom);
+    if (redirectedFrom && safeRedirectPath(redirectedFrom, "") !== "") {
+      setRedirectPath(safeRedirectPath(redirectedFrom));
     }
   }, []);
 

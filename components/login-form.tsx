@@ -4,6 +4,7 @@ import { cn, hasEnvVars } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useOAuthProviderStatus, type OAuthProvider } from "@/components/auth/use-oauth-provider-status";
 import Link from "next/link";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { useEffect, useState } from "react";
 import { Gamepad2, Mail, Lock, Loader2, Eye, EyeOff, AlertCircle, Info, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,12 +30,8 @@ export function LoginForm({
     const redirectedFrom = params.get("redirectedFrom");
     const reason = params.get("reason");
 
-    if (
-      redirectedFrom &&
-      redirectedFrom.startsWith("/") &&
-      !redirectedFrom.startsWith("//")
-    ) {
-      setRedirectPath(redirectedFrom);
+    if (redirectedFrom && safeRedirectPath(redirectedFrom, "") !== "") {
+      setRedirectPath(safeRedirectPath(redirectedFrom));
       setNotice("Please log in to continue.");
     }
 

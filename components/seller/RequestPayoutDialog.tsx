@@ -9,13 +9,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { MIN_PAYOUT, money } from "@/components/seller/dashboard-kit";
 import { toast } from "sonner";
@@ -35,8 +28,7 @@ export function RequestPayoutDialog({
   onPayoutRequested,
 }: RequestPayoutDialogProps) {
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<"stripe" | "paypal" | "bank_transfer">("stripe");
-  const [destination, setDestination] = useState("");
+  const method = "bank_transfer" as const;
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleMaxClick = () => {
@@ -50,7 +42,6 @@ export function RequestPayoutDialog({
     const validation = payoutRequestSchema.safeParse({
       amount: parsedAmount,
       method,
-      destination,
     });
 
     if (!validation.success) {
@@ -71,7 +62,6 @@ export function RequestPayoutDialog({
         body: JSON.stringify({
           amount: parsedAmount,
           method,
-          destination,
         }),
       });
 
@@ -141,42 +131,13 @@ export function RequestPayoutDialog({
           </div>
 
           <div>
-            <label className="sd-field-label">Method</label>
-            <Select value={method} onValueChange={(v) => setMethod(v as any)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Choose a method" />
-              </SelectTrigger>
-              <SelectContent className="sd-light">
-                <SelectItem value="stripe">Stripe</SelectItem>
-                <SelectItem value="paypal">PayPal</SelectItem>
-                <SelectItem value="bank_transfer">Local bank transfer</SelectItem>
-              </SelectContent>
-            </Select>
+            <label htmlFor="payout-method" className="sd-field-label">Method</label>
+            <Input id="payout-method" value="Local bank transfer" readOnly />
           </div>
 
-          <div>
-            <label htmlFor="payout-destination" className="sd-field-label">
-              {method === "paypal"
-                ? "PayPal email"
-                : method === "stripe"
-                ? "Stripe account ID or email"
-                : "Bank details"}
-            </label>
-            <Input
-              id="payout-destination"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder={
-                method === "paypal"
-                  ? "The email on your PayPal account"
-                  : method === "stripe"
-                  ? "Starts with acct_, or your Stripe email"
-                  : "Account holder, IBAN or account number, SWIFT"
-              }
-              required
-            />
-            <p className="sd-field-help">Stored encrypted, and shown masked in your payout history.</p>
-          </div>
+          <p className="sd-field-help">
+            Paid to the bank account saved in Settings. Only earnings from completed orders can be paid out.
+          </p>
 
           <button
             type="submit"

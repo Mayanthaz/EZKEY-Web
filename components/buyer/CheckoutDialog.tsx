@@ -14,7 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TopUpDialog } from "@/components/buyer/TopUpDialog";
-import { formatUsd, getBuyerSummary, placeOrder } from "@/lib/buyer";
+import { backendFetch } from "@/lib/backend-fetch";
+import { formatUsd, getBuyerSummary } from "@/lib/buyer";
 import { errorMessage } from "@/lib/disputes";
 
 /** Buy Now: pays from the buyer's balance into escrow through place_order. */
@@ -45,12 +46,15 @@ export function CheckoutDialog({
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [balanceError, setBalanceError] = useState(false);
   const [reload, setReload] = useState(0);
+  // One key per purchase attempt, so a retried request cannot charge twice.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     if (!open) return;
-    setQty(Math.max(1, Math.min(initialQuantity, Math.max(1, Math.min(stockCount, 100)))));
+    setQty(Math.max(1, Math.min(initialQuantity, Math.max(1, Math.min(stockCount, 10)))));
     setBalance(null);
     setBalanceError(false);
+    setIdempotencyKey(crypto.randomUUID());
     let cancelled = false;
     const timeout = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error("Loading your balance took too long.")), 15000),
@@ -67,20 +71,32 @@ export function CheckoutDialog({
     };
   }, [open, initialQuantity, stockCount, reload]);
 
-  const maxQty = Math.max(1, Math.min(stockCount, 100));
+  const maxQty = Math.max(1, Math.min(stockCount, 10));
   const total = Math.round(price * qty * 100) / 100;
   const short = balance === null ? 0 : Math.max(0, total - balance);
 
   const pay = async () => {
     setBusy(true);
     try {
-      const res = await placeOrder(listingId, qty);
+      // The backend pays from the balance, records the payment and delivers instant keys.
+      const res = await backendFetch("/api/checkout/balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listing_id: listingId, quantity: qty, idempotency_key: idempotencyKey }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setIdempotencyKey(crypto.randomUUID());
+        throw new Error(body?.error || "Could not place the order.");
+      }
       toast.success("Order placed", {
-        description: `${formatUsd(res.total_price)} is held in escrow until you confirm delivery.`,
+        description: body.delivered
+          ? "Your key is ready in My keys."
+          : `${formatUsd(body.total_price)} is held in escrow until you confirm delivery.`,
       });
       await Promise.resolve(onPaid?.()).catch(() => {});
       onOpenChange(false);
-      router.push("/dashboard/buyer/orders");
+      router.push(body.delivered ? "/dashboard/buyer/keys" : "/dashboard/buyer/orders");
       router.refresh();
     } catch (e) {
       toast.error(errorMessage(e, "Could not place the order."));

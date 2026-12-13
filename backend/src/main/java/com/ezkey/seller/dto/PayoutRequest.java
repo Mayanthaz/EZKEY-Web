@@ -18,9 +18,8 @@ public record PayoutRequest(
         BigDecimal amount,
     @NotNull(message = REQUIRED) @Pattern(regexp = PAYOUT_METHODS, message = INVALID_OPTION)
         String method,
-    @NotNull(message = REQUIRED)
-        @Size(min = 3, message = "Account or email details required")
-        @Size(max = MAX_DESTINATION_LENGTH, message = "Account details are too long") // bound
+    // Ignored: payouts always go to the bank details saved in Settings. Still bounded.
+    @Size(max = MAX_DESTINATION_LENGTH, message = "Account details are too long")
         String destination) {
 
   public PayoutRequest {

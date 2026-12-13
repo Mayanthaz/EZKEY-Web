@@ -52,18 +52,21 @@ public class WalletTopUpService {
   private final SellerRateLimiter rateLimiter;
   private final PayHereApiClient payhereApi;
   private final CheckoutService checkout;
+  private final BillingDetailsStore billing;
 
   public WalletTopUpService(
       AppProperties props,
       SellerDataClient data,
       SellerRateLimiter rateLimiter,
       PayHereApiClient payhereApi,
-      CheckoutService checkout) {
+      CheckoutService checkout,
+      BillingDetailsStore billing) {
     this.props = props;
     this.data = data;
     this.rateLimiter = rateLimiter;
     this.payhereApi = payhereApi;
     this.checkout = checkout;
+    this.billing = billing;
   }
 
   // ------------------------------------------------------------------ start
@@ -147,6 +150,7 @@ public class WalletTopUpService {
 
     log.info("PayHere top-up started: {} buyer {} amount {} {}",
         reference, buyer.id(), PayHereSigner.formatAmount(amount), CURRENCY);
+    billing.save(buyer.id(), req);
 
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("top_up_id", topUpId);
@@ -285,7 +289,19 @@ public class WalletTopUpService {
         + " added to the buyer's balance.");
     patch.put("status_message", PaymentSettlementService.truncate(message, 200));
     data.patch("wallet_top_ups", "id=eq." + SellerDataClient.uuid(Rows.text(top, "id")), patch);
-    log.error("PAYHERE CHARGEBACK on top-up {} (user {})",
+    if ("succeeded".equals(Rows.text(top, "status"))) {
+      // The money was credited and may be spent: freeze the account (place_order refuses
+      // non-active buyers, payouts check it too) until an admin reviews the chargeback.
+      try {
+        data.patch("profiles",
+            "id=eq." + SellerDataClient.uuid(Rows.text(top, "user_id")) + "&status=eq.active",
+            Map.of("status", "suspended"));
+      } catch (RuntimeException e) {
+        log.error("Could not freeze account {} after a top-up chargeback: {}",
+            Rows.text(top, "user_id"), e.getMessage());
+      }
+    }
+    log.error("PAYHERE CHARGEBACK on top-up {} (user {}): account frozen for review",
         Rows.text(top, "reference"), Rows.text(top, "user_id"));
     return "topup_chargeback";
   }

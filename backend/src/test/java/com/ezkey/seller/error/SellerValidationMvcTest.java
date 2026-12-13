@@ -141,7 +141,7 @@ class SellerValidationMvcTest {
 
   @Test
   void settingsEmailRulesMatchZod() throws Exception {
-    String base = "\"business_name\":\"Store\",\"payout_method\":\"paypal\"";
+    String base = "\"business_name\":\"Store\",\"payout_method\":\"bank_transfer\"";
     postJson("/settings", "{" + base + ",\"business_email\":\"a@b.co\",\"paypal_email\":\"\"}")
         .andExpect(status().isOk());
     postJson("/settings", "{" + base + ",\"business_email\":\"not-an-email\"}")

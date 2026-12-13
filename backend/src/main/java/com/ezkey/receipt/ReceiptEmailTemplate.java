@@ -340,6 +340,9 @@ public final class ReceiptEmailTemplate {
       return "PayHere";
     }
     String key = gatewayMethod.trim().toUpperCase(Locale.ROOT);
+    if ("EZKEY_BALANCE".equals(key)) {
+      return "EZKEY balance";
+    }
     return METHODS.getOrDefault(key, gatewayMethod.trim()) + " via PayHere";
   }
 

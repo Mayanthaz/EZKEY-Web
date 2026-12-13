@@ -36,7 +36,7 @@ ezkey:
     # Comma separated list of allowed browser origins for the Next.js frontend.
     allowed-origins: ${BACKEND_CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   cookies:
-    secure: ${BACKEND_COOKIE_SECURE:false}
+    secure: ${BACKEND_COOKIE_SECURE:true}
   seller:
     # Encrypts game keys and bank details before they are stored. Must be at least 32 characters;
     # generate one with:  openssl rand -base64 32
@@ -58,7 +58,7 @@ ezkey:
     # PayHere cannot reach localhost; use a tunnel (cloudflared/ngrok) while testing locally.
     notify-url: ${PAYHERE_NOTIFY_URL:}
     # Currencies accepted for checkout (must be enabled on the PayHere account).
-    allowed-currencies: ${PAYHERE_ALLOWED_CURRENCIES:LKR,USD}
+    allowed-currencies: ${PAYHERE_ALLOWED_CURRENCIES:USD}
     # Unpaid orders older than this are cancelled and their stock is released.
     order-expiry-minutes: ${PAYHERE_ORDER_EXPIRY_MINUTES:30}
     # A buyer may have at most this many unpaid orders at once.

@@ -102,11 +102,11 @@ public class PaymentReceiptService {
     return true;
   }
 
-  /** Succeeded PayHere payments of the last 3 days still waiting for their receipt. */
+  /** Succeeded PayHere and balance payments of the last 3 days still waiting for their receipt. */
   public List<String> pendingPaymentIds(int limit) {
     String since = Instant.now().minus(Duration.ofDays(3)).toString();
     JsonNode rows = data.rows("payments",
-        "select=id&gateway=eq.payhere&status=eq.succeeded&receipt_sent_at=is.null"
+        "select=id&gateway=in.(payhere,balance)&status=eq.succeeded&receipt_sent_at=is.null"
             + "&receipt_attempts=lt." + MAX_ATTEMPTS + "&paid_at=gt." + since
             + "&order=paid_at.asc&limit=" + Math.max(1, limit));
     return rows.findValuesAsText("id");

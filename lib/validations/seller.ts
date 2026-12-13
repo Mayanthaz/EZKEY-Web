@@ -77,8 +77,9 @@ export const fulfillOrderSchema = z.object({
 
 export const payoutRequestSchema = z.object({
   amount: z.number().min(10, "Minimum payout request is $10.00"),
-  method: z.enum(["stripe", "paypal", "bank_transfer"]),
-  destination: z.string().trim().min(3, "Account or email details required"),
+  method: z.literal("bank_transfer"),
+  // The backend always pays the bank account saved in Settings; this is ignored.
+  destination: z.string().trim().max(500).optional(),
 });
 
 export const sellerSettingsSchema = z.object({
@@ -89,8 +90,7 @@ export const sellerSettingsSchema = z.object({
     .max(100),
   business_email: z.string().trim().email("Enter a valid business email"),
   bio: z.string().trim().max(1000).optional(),
-  payout_method: z.enum(["stripe", "paypal", "bank_transfer"]),
-  paypal_email: z.string().trim().email().optional().or(z.literal("")),
+  payout_method: z.literal("bank_transfer"),
   bank_account_info: z.string().trim().max(200).optional(),
 });
 

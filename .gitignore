@@ -79,3 +79,7 @@ lerna-debug.log*
 # Backend build artifacts
 backend/target/
 
+
+# Any env file except the template (also catches '.env local' with a space)
+.env*
+!.env.example

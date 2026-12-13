@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <pre>
  *   POST /api/checkout/payhere              start a PayHere payment, returns the signed form
+ *   POST /api/checkout/balance              pay from the EZKEY balance (instant, no gateway)
  *   GET  /api/checkout/orders/{id}          own order + payment status (return page)
  *   POST /api/checkout/orders/{id}/cancel   give up an unpaid order (cancel page)
  *   POST /api/checkout/topup                add funds: start a PayHere top-up
@@ -52,6 +53,15 @@ public class CheckoutController {
       HttpServletResponse response) {
     guard(request, response);
     return checkout.start(auth.require(request), body);
+  }
+
+  @PostMapping("/balance")
+  public Map<String, Object> payWithBalance(
+      @Valid @RequestBody BalanceCheckoutRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    guard(request, response);
+    return checkout.payWithBalance(auth.require(request), body);
   }
 
   @GetMapping("/orders/{orderId}")
