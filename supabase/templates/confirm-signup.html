@@ -1,30 +1,81 @@
-<h2>Welcome to EZKEY!</h2>
+<!--
+  Supabase Auth: "Confirm signup" email (Authentication > Emails > Templates > Confirm signup).
+  Same look as the payment receipt email (backend ReceiptEmailTemplate). Supabase does not read
+  this file: paste it into the dashboard after changing it.
+  Suggested subject: Your EZKEY verification code: {{ .Token }}
+  Variables: {{ .Token }} 6-digit code, {{ .TokenHash }} for the direct link, {{ .SiteURL }},
+  {{ .Email }}. The logo is public/images/email/ezkey-logo.png on the site.
+  Tables and inline styles only: email apps ignore flexbox, grid and <style> rules.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Confirm your EZKEY email</title>
+</head>
+<body style="margin:0;padding:0;background:#EEF0F4;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your EZKEY verification code is {{ .Token }}. Enter it to finish signing up.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EEF0F4;">
+<tr><td align="center" style="padding:32px 12px 40px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#FFFFFF;border:1px solid #E4E4E7;border-radius:16px;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif;color:#18181B;">
 
-<p>Your verification code is:</p>
+  <!-- Header bar -->
+  <tr><td style="background:#0E0B1A;padding:22px 32px;border-radius:16px 16px 0 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="middle">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td valign="middle" style="padding-right:10px;"><img src="{{ .SiteURL }}/images/email/ezkey-logo.png" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;"></td>
+          <td valign="middle" style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#A78BFA;">EZKEY</td>
+        </tr></table>
+      </td>
+      <td align="right" style="font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#C4B5FD;">Verify your email</td>
+    </tr></table>
+  </td></tr>
 
-<p
-  style="
-    font-size: 32px;
-    font-weight: 700;
-    letter-spacing: 10px;
-    text-align: center;
-    padding: 20px;
-    background: #f4f4f5;
-    border-radius: 8px;
-  "
->
-  {{ .Token }}
-</p>
+  <!-- Welcome -->
+  <tr><td style="padding:36px 32px 8px;">
+    <div style="width:48px;height:48px;line-height:48px;border-radius:24px;background:#EDE9FE;color:#6D28D9;font-size:22px;font-weight:700;text-align:center;">&#9993;</div>
+    <h1 style="margin:16px 0 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#18181B;">Welcome to EZKEY! Confirm your email.</h1>
+    <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#3F3F46;">Enter this code on the verification page to finish creating your account.</p>
+  </td></tr>
 
-<p>Enter this code on the verification page to complete your sign-up.</p>
+  <!-- Code -->
+  <tr><td style="padding:24px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F3FF;border:1px solid #DDD6FE;border-radius:12px;">
+      <tr><td align="center" style="padding:24px 16px 8px;">
+        <p style="margin:0;font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#52525B;">Your verification code</p>
+      </td></tr>
+      <tr><td align="center" style="padding:4px 16px 24px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:36px;font-weight:700;letter-spacing:12px;color:#2E1065;">{{ .Token }}</td></tr>
+    </table>
+  </td></tr>
 
-<p>
-  <a href="{{ .SiteURL }}/auth/verify-email?email={{ .Email }}">
-    Open verification page
-  </a>
-</p>
+  <!-- Buttons -->
+  <tr><td style="padding:24px 32px 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="border-radius:10px;background:#6D28D9;">
+        <a href="{{ .SiteURL }}/auth/verify-email?email={{ .Email }}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">Open verification page</a>
+      </td>
+    </tr></table>
+    <p style="margin:16px 0 0;font-size:14px;line-height:1.55;color:#3F3F46;">Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/dashboard" style="color:#6D28D9;font-weight:600;">confirm your email directly</a> without typing the code.</p>
+  </td></tr>
 
-<p style="font-size: 12px; color: #71717a;">
-  This code expires shortly. If it does not work, request a new code from the
-  EZKEY sign-up page.
-</p>
+  <!-- Security note -->
+  <tr><td style="padding:24px 32px 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #E4E4E7;border-radius:12px;"><tr>
+      <td style="padding:16px 18px;font-size:13px;line-height:1.55;color:#3F3F46;"><strong style="color:#18181B;">Keep this code to yourself.</strong> EZKEY will never ask for it by phone, chat or email. The code expires shortly; if it stops working, request a new one from the verification page.</td>
+    </tr></table>
+  </td></tr>
+
+  <!-- Footer -->
+  <tr><td style="padding:24px 32px;background:#FAFAFA;border-top:1px solid #E4E4E7;border-radius:0 0 16px 16px;font-size:12px;line-height:1.6;color:#52525B;">
+    <p style="margin:0 0 10px;">This email was sent to {{ .Email }} because someone signed up for EZKEY with this address. If it wasn't you, you can ignore it: the account can't be used until this email is confirmed.</p>
+    <p style="margin:0;">&copy; EZKEY Marketplace</p>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
