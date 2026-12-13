@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
  *   POST /api/checkout/payhere              start a PayHere payment, returns the signed form
  *   GET  /api/checkout/orders/{id}          own order + payment status (return page)
  *   POST /api/checkout/orders/{id}/cancel   give up an unpaid order (cancel page)
+ *   POST /api/checkout/topup                add funds: start a PayHere top-up
+ *   GET  /api/checkout/topups/{id}          own top-up status (return page)
+ *   POST /api/checkout/topups/{id}/cancel   give up an unfinished top-up (cancel page)
  * </pre>
  */
 @RestController
@@ -28,12 +31,17 @@ public class CheckoutController {
 
   private final BuyerAuthService auth;
   private final CheckoutService checkout;
+  private final WalletTopUpService topUps;
   private final CrossSiteRequestGuard crossSiteGuard;
 
   public CheckoutController(
-      BuyerAuthService auth, CheckoutService checkout, CrossSiteRequestGuard crossSiteGuard) {
+      BuyerAuthService auth,
+      CheckoutService checkout,
+      WalletTopUpService topUps,
+      CrossSiteRequestGuard crossSiteGuard) {
     this.auth = auth;
     this.checkout = checkout;
+    this.topUps = topUps;
     this.crossSiteGuard = crossSiteGuard;
   }
 
@@ -58,6 +66,29 @@ public class CheckoutController {
       @PathVariable String orderId, HttpServletRequest request, HttpServletResponse response) {
     guard(request, response);
     return checkout.cancel(auth.require(request), orderId);
+  }
+
+  @PostMapping("/topup")
+  public Map<String, Object> startTopUp(
+      @Valid @RequestBody TopUpRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    guard(request, response);
+    return topUps.start(auth.require(request), body);
+  }
+
+  @GetMapping("/topups/{topUpId}")
+  public Map<String, Object> topUpStatus(
+      @PathVariable String topUpId, HttpServletRequest request, HttpServletResponse response) {
+    response.setHeader("Cache-Control", "no-store");
+    return topUps.status(auth.require(request), topUpId);
+  }
+
+  @PostMapping("/topups/{topUpId}/cancel")
+  public Map<String, Object> cancelTopUp(
+      @PathVariable String topUpId, HttpServletRequest request, HttpServletResponse response) {
+    guard(request, response);
+    return topUps.cancel(auth.require(request), topUpId);
   }
 
   private void guard(HttpServletRequest request, HttpServletResponse response) {
