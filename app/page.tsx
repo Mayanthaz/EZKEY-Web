@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import StoreLink from "@/components/marketplace/StoreLink";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import {
@@ -15,11 +16,8 @@ import {
   BadgeCheck,
   Gamepad2,
 } from "lucide-react";
-import {
-  MOCK_LISTINGS,
-  MOCK_CATEGORIES,
-  PLATFORM_LABELS,
-} from "@/lib/constants";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { getCategories, getFeaturedListings } from "@/lib/listings";
 import MarqueeBanner from "@/components/layout/MarqueeBanner";
 import HeroVideoBackground from "@/components/layout/HeroVideoBackground";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
@@ -29,7 +27,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 
 export default function HomePage() {
-  const featuredListings = MOCK_LISTINGS.filter((l) => l.featured);
+  return (
+    <Suspense fallback={<div className="min-h-svh bg-cyber-dark" />}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
+  const [featuredListings, allCategories] = await Promise.all([getFeaturedListings(8), getCategories()]);
+  // Busiest categories first; the full list is on /categories.
+  const categories = [...allCategories].sort((a, b) => b.listing_count - a.listing_count).slice(0, 6);
 
   return (
     <div className="relative">
@@ -135,7 +143,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            {MOCK_CATEGORIES.map((cat, i) => (
+            {categories.map((cat, i) => (
               <Link
                 key={cat.slug}
                 href={`/categories/${cat.slug}`}

@@ -8,7 +8,6 @@ import {
   ShoppingBag,
   ShoppingCart,
   MessageSquare,
-  BellRing,
   Menu,
   X,
   Gamepad2,
@@ -24,6 +23,7 @@ import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
 import { useSellerAccess } from "@/lib/use-seller-access";
 import { useCartCount } from "@/lib/cart";
+import NotificationBell from "@/components/layout/NotificationBell";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -223,14 +223,7 @@ export default function Navbar() {
                   </Tooltip>
 
                   {/* Notifications */}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button type="button" aria-label="Notifications" className={NAV_ICON_BUTTON}>
-                        <BellRing className={NAV_ICON} strokeWidth={1.75} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">Notifications</TooltipContent>
-                  </Tooltip>
+                  <NotificationBell userId={user.id} buttonClassName={NAV_ICON_BUTTON} iconClassName={NAV_ICON} />
                 </>
               )}
             </div>

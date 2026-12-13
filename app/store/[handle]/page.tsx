@@ -12,9 +12,9 @@ import {
   Store as StoreIcon,
   Zap,
 } from "lucide-react";
-import { MOCK_LISTINGS, PLATFORM_LABELS } from "@/lib/constants";
-import { getStoreByUsername, type Store } from "@/lib/listings";
-import { slugifyStore } from "@/lib/store";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { getSellerReviews, getStoreByUsername, type Store } from "@/lib/listings";
+import ReportButton from "@/components/marketplace/ReportButton";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { cn } from "@/lib/utils";
 
@@ -23,30 +23,9 @@ type Props = {
   searchParams: Promise<{ category?: string }>;
 };
 
-/** A real seller's store, or a demo store built from the mock listings. */
+/** A seller's public store from the database. */
 async function loadStore(rawHandle: string): Promise<Store | null> {
-  const handle = decodeURIComponent(rawHandle);
-  const real = await getStoreByUsername(handle);
-  if (real) return real;
-
-  const mock = MOCK_LISTINGS.filter((l) => slugifyStore(l.seller_name) === handle);
-  if (mock.length === 0) return null;
-  const first = mock[0];
-  return {
-    handle,
-    store_name: first.seller_name,
-    seller_name: first.seller_name,
-    seller_avatar: first.seller_avatar,
-    seller_rating: first.seller_rating,
-    bio: "",
-    total_sales: mock.reduce((sum, l) => sum + l.sold_count, 0),
-    listings: mock.map((l) => ({
-      ...l,
-      currency: "USD",
-      store_name: l.seller_name,
-      created_at: "",
-    })),
-  };
+  return getStoreByUsername(decodeURIComponent(rawHandle));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -70,6 +49,7 @@ export default function StorePage(props: Props) {
 async function StoreContent({ params, searchParams }: Props) {
   const [{ handle }, { category }] = await Promise.all([params, searchParams]);
   const store = await loadStore(handle);
+  const reviews = store?.seller_id ? await getSellerReviews(store.seller_id) : [];
 
   if (!store) {
     return (
@@ -147,6 +127,14 @@ async function StoreContent({ params, searchParams }: Props) {
               </p>
               {store.bio && (
                 <p className="text-sm text-muted-foreground mt-2 max-w-2xl">{store.bio}</p>
+              )}
+              {store.seller_id && (
+                <ReportButton
+                  sellerId={store.seller_id}
+                  targetName={`${store.store_name} (seller ${store.seller_name})`}
+                  redirectPath={`/store/${encodeURIComponent(store.handle)}`}
+                  className="mt-3"
+                />
               )}
             </div>
             <div className="flex flex-wrap gap-4 text-sm">
@@ -253,6 +241,48 @@ async function StoreContent({ params, searchParams }: Props) {
             ))}
           </div>
         )}
+
+        {/* Seller reviews */}
+        <section className="mt-12">
+          <h2 className="font-display text-xl font-bold mb-4">
+            Reviews <span className="text-muted-foreground text-base font-normal">({reviews.length})</span>
+          </h2>
+          {reviews.length === 0 ? (
+            <div className="glass-card p-8 text-center text-sm text-muted-foreground">
+              This seller has no reviews yet.
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {reviews.map((r) => (
+                <div key={r.id} className="glass-card p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium">{r.reviewer_name}</span>
+                    <span className="flex items-center gap-0.5" aria-label={`${r.rating} out of 5 stars`}>
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Star
+                          key={i}
+                          className={cn("w-3.5 h-3.5", i < r.rating ? "text-yellow-400 fill-yellow-400" : "text-cyber-border")}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  {r.comment && <p className="mt-2 text-sm text-muted-foreground">{r.comment}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {r.listing_slug ? (
+                      <Link href={`/marketplace/${r.listing_slug}`} className="hover:text-neon-purple">
+                        {r.listing_title}
+                      </Link>
+                    ) : (
+                      r.listing_title
+                    )}
+                    {" · "}
+                    {new Date(r.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
