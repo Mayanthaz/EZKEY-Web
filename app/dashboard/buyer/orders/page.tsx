@@ -1,62 +1,97 @@
 "use client";
 
-import { Clock, Gamepad2, Package, Search, Key } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useState } from "react";
+import { toast } from "sonner";
+import { AlertTriangle, CheckCircle2, Key, Loader2, Scale, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OpenDisputeDialog } from "@/components/disputes/OpenDisputeDialog";
+import {
+  confirmDelivery,
+  errorMessage,
+  formatDateTime,
+  formatMoney,
+  listBuyerOrders,
+  statusLabel,
+  timeLeft,
+  type BuyerOrderRow,
+} from "@/lib/disputes";
 
-type BuyerOrder = {
-  id: string;
-  title: string;
-  seller: string;
-  amount: string;
-  status: string;
-  date: string;
-  platform: string;
-};
-
-const orders: BuyerOrder[] = [];
+const TABS = ["all", "paid", "delivered", "completed", "disputed", "refunded"];
 
 export default function BuyerOrdersPage() {
+  const [orders, setOrders] = useState<BuyerOrderRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [disputing, setDisputing] = useState<BuyerOrderRow | null>(null);
+  const [confirming, setConfirming] = useState<BuyerOrderRow | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const filteredOrders = orders.filter((o) => {
-    const matchesSearch =
-      o.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.seller.toLowerCase().includes(searchQuery.toLowerCase());
+  const load = useCallback(async () => {
+    try {
+      setOrders(await listBuyerOrders());
+      setError(null);
+    } catch (e) {
+      setError(errorMessage(e, "Could not load your orders."));
+    }
+  }, []);
 
-    if (!matchesSearch) return false;
-    if (activeTab === "all") return true;
-    return o.status === activeTab;
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const confirm = async () => {
+    if (!confirming) return;
+    setBusy(true);
+    try {
+      await confirmDelivery(confirming.id);
+      toast.success("Thanks! The seller has been paid.");
+      setConfirming(null);
+      await load();
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not confirm the order."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const q = searchQuery.toLowerCase();
+  const filtered = (orders ?? []).filter((o) => {
+    const matches =
+      (o.listing.title ?? "").toLowerCase().includes(q) ||
+      o.order_number.toLowerCase().includes(q) ||
+      (o.seller.username ?? "").toLowerCase().includes(q);
+    return matches && (activeTab === "all" || o.status === activeTab);
   });
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold">My Order History</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Review your purchased items, escrow status, and activation receipts.
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your payment stays in escrow until you confirm the order. If something is wrong, report a problem within 72
+          hours of delivery.
         </p>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="relative max-w-md flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by product, order ID, or seller..."
             value={searchQuery}
@@ -64,94 +99,143 @@ export default function BuyerOrdersPage() {
             className="pl-10"
           />
         </div>
-
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-fit">
-          <TabsList className="bg-cyber-card border border-cyber-border">
-            <TabsTrigger value="all">All ({orders.length})</TabsTrigger>
-            <TabsTrigger value="paid">Paid</TabsTrigger>
-            <TabsTrigger value="delivered">Delivered</TabsTrigger>
-            <TabsTrigger value="completed">Completed</TabsTrigger>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-fit max-w-full overflow-x-auto">
+          <TabsList className="border border-cyber-border bg-cyber-card">
+            {TABS.map((t) => (
+              <TabsTrigger key={t} value={t} className="capitalize">
+                {t === "all" ? `All (${orders?.length ?? 0})` : t}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
       </div>
 
-      {/* Orders Table */}
+      {error && <p className="rounded-md border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">{error}</p>}
+
       <div className="glass-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-cyber-border">
-              <TableHead>Order ID</TableHead>
+              <TableHead>Order</TableHead>
               <TableHead>Product</TableHead>
-              <TableHead className="hidden sm:table-cell">Platform</TableHead>
               <TableHead className="hidden sm:table-cell">Seller</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="hidden md:table-cell">Date</TableHead>
               <TableHead className="text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredOrders.length === 0 && (
+            {!orders && !error && (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                  <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+                </TableCell>
+              </TableRow>
+            )}
+            {orders && filtered.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
                   No orders yet.
                 </TableCell>
               </TableRow>
             )}
-            {filteredOrders.map((order) => (
-              <TableRow
-                key={order.id}
-                className="border-cyber-border/40 hover:bg-white/[0.02]"
-              >
-                <TableCell className="font-mono text-xs font-semibold text-neon-purple">
-                  {order.id}
+            {filtered.map((order) => (
+              <TableRow key={order.id} className="border-cyber-border/40 hover:bg-white/[0.02]">
+                <TableCell>
+                  <p className="font-mono text-xs font-semibold text-neon-purple">{order.order_number}</p>
+                  <p className="text-[11px] text-muted-foreground">{formatDateTime(order.created_at)}</p>
                 </TableCell>
-                <TableCell className="font-medium text-foreground max-w-[200px] truncate">
-                  {order.title}
+                <TableCell className="max-w-[220px]">
+                  <p className="truncate font-medium text-foreground">{order.listing.title ?? "—"}</p>
+                  <p className="text-[11px] capitalize text-muted-foreground">
+                    {order.listing.platform?.replace(/_/g, " ")} {order.quantity > 1 && `· ×${order.quantity}`}
+                  </p>
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell text-xs">
-                  {order.platform}
+                <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
+                  @{order.seller.username ?? "unknown"}
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell text-xs">
-                  {order.seller}
-                </TableCell>
-                <TableCell className="font-bold text-neon-green">
-                  {order.amount}
-                </TableCell>
+                <TableCell className="font-bold text-neon-green">{formatMoney(order.total_price)}</TableCell>
                 <TableCell>
                   <Badge
-                    variant={
-                      order.status === "completed"
-                        ? "default"
-                        : order.status === "delivered"
-                          ? "secondary"
-                          : "outline"
-                    }
-                    className="text-[10px] capitalize font-bold"
+                    variant={order.status === "disputed" ? "destructive" : order.status === "completed" ? "default" : "outline"}
+                    className="text-[10px] font-bold capitalize"
                   >
                     {order.status}
                   </Badge>
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground hidden md:table-cell">
-                  {order.date}
+                  {order.status === "delivered" && order.can_dispute && (
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      {timeLeft(order.dispute_deadline)} to report
+                    </p>
+                  )}
+                  {order.dispute && (
+                    <p className="mt-1 text-[10px] text-muted-foreground">{statusLabel(order.dispute.status)}</p>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Link href="/dashboard/buyer/keys">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs text-neon-green hover:bg-neon-green/10 h-8"
-                    >
-                      <Key className="w-3.5 h-3.5 mr-1" />
-                      View Key
-                    </Button>
-                  </Link>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {(order.status === "delivered" || order.status === "completed") && (
+                      <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-neon-green hover:bg-neon-green/10">
+                        <Link href="/dashboard/buyer/keys">
+                          <Key className="h-3.5 w-3.5" /> Key
+                        </Link>
+                      </Button>
+                    )}
+                    {order.can_confirm && (
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setConfirming(order)}>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
+                      </Button>
+                    )}
+                    {order.can_dispute && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 text-xs text-red-400 hover:bg-red-500/10"
+                        onClick={() => setDisputing(order)}
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" /> Report a problem
+                      </Button>
+                    )}
+                    {order.dispute && (
+                      <Button asChild size="sm" variant="ghost" className="h-8 text-xs">
+                        <Link href={`/dashboard/buyer/disputes/${order.dispute.id}`}>
+                          <Scale className="h-3.5 w-3.5" /> View dispute
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
+      <OpenDisputeDialog order={disputing} onClose={() => setDisputing(null)} />
+
+      <AlertDialog open={!!confirming} onOpenChange={(open) => !open && !busy && setConfirming(null)}>
+        <AlertDialogContent className="border-cyber-border bg-cyber-card">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm order {confirming?.order_number}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Only confirm if the key works. {formatMoney(confirming?.total_price)} is released to the seller and you can
+              no longer open a dispute for this order.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Not yet</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault();
+                confirm();
+              }}
+            >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              Yes, it works
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

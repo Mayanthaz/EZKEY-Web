@@ -1,7 +1,6 @@
 package com.ezkey.admin;
 
 import com.ezkey.config.AppProperties;
-import com.ezkey.supabase.SupabaseClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,8 +23,10 @@ import org.springframework.stereotype.Service;
 
 /**
  * Admin authentication. Credentials are checked against Supabase Auth (password grant); the account
- * must additionally hold {@code profiles.role = 'admin'}. Tokens are kept in HttpOnly cookies by
- * {@link AdminAuthController} and re-verified (with a short cache) on every admin request.
+ * must also be an active row of {@code public.admins}, which the database checks in
+ * {@code admin_record_login()} / {@code admin_me()} using the admin's own token. Tokens are kept in
+ * HttpOnly cookies by {@link AdminAuthController} and re-verified (with a short cache) on every
+ * admin request.
  */
 @Service
 public class AdminAuthService {
@@ -43,8 +44,7 @@ public class AdminAuthService {
   private record CachedUser(AdminUser user, long expiresAt) {}
 
   private final AppProperties props;
-  private final SupabaseClient supabase;
-  private final AdminDataClient data;
+  private final AdminRpcClient rpc;
   private final ObjectMapper mapper;
   private final HttpClient http =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -54,14 +54,12 @@ public class AdminAuthService {
 
   public AdminAuthService(
       AppProperties props,
-      SupabaseClient supabase,
-      AdminDataClient data,
+      AdminRpcClient rpc,
       ObjectMapper mapper,
       @Value("${ADMIN_LOGIN_MAX_ATTEMPTS:5}") int maxFailedAttempts,
       @Value("${ADMIN_LOGIN_LOCKOUT_MINUTES:15}") long lockoutMinutes) {
     this.props = props;
-    this.supabase = supabase;
-    this.data = data;
+    this.rpc = rpc;
     this.mapper = mapper;
     this.maxFailedAttempts = Math.max(1, maxFailedAttempts);
     this.lockoutMillis = Duration.ofMinutes(Math.max(1, lockoutMinutes)).toMillis();
@@ -78,21 +76,33 @@ public class AdminAuthService {
     payload.put("email", email);
     payload.put("password", password);
     JsonNode body = tokenRequest("password", payload);
+    String accessToken = body == null ? null : body.path("access_token").asText(null);
+    String refreshToken = body == null ? null : body.path("refresh_token").asText(null);
 
-    if (body == null) {
+    if (accessToken == null || refreshToken == null) {
       recordFailure(limiterKey);
       throw new AdminException(401, "INVALID_CREDENTIALS", "Invalid email or password.");
     }
 
-    Session session = toSession(body);
+    AdminUser admin;
+    try {
+      // Records last_login_at and the audit entry; fails unless this login is an active admin.
+      admin = AdminUser.fromJson(rpc.call("admin_record_login", Map.of(), accessToken, ip));
+    } catch (AdminException e) {
+      if (e.getStatus() != 401 && e.getStatus() != 403) {
+        throw e;
+      }
+      admin = null;
+    }
     // Not an admin: treat like a failed attempt so the endpoint can't be used to probe accounts.
-    if (session == null) {
+    if (admin == null) {
       recordFailure(limiterKey);
+      signOut(accessToken, refreshToken);
       throw new AdminException(
           403, "NOT_ADMIN", "This account is not authorized to access the admin panel.");
     }
     failures.remove(limiterKey);
-    return session;
+    return new Session(accessToken, refreshToken, admin);
   }
 
   public Session refresh(String refreshToken) {
@@ -103,14 +113,19 @@ public class AdminAuthService {
     ObjectNode payload = mapper.createObjectNode();
     payload.put("refresh_token", refreshToken);
     JsonNode body = tokenRequest("refresh_token", payload);
-    Session session = body == null ? null : toSession(body);
-    if (session == null) {
+    String accessToken = body == null ? null : body.path("access_token").asText(null);
+    String newRefresh = body == null ? null : body.path("refresh_token").asText(null);
+    AdminUser admin = accessToken == null || newRefresh == null ? null : verify(accessToken);
+    if (admin == null) {
       throw new AdminException(401, "UNAUTHORIZED", "Session expired. Please log in again.");
     }
-    return session;
+    return new Session(accessToken, newRefresh, admin);
   }
 
-  /** Verifies a stored access token. Returns {@code null} unless it belongs to a current admin. */
+  /**
+   * Verifies a stored access token. Returns {@code null} unless it belongs to an active admin.
+   * Database outages are thrown (not treated as "logged out").
+   */
   public AdminUser verify(String accessToken) {
     if (accessToken == null || accessToken.isBlank()) {
       return null;
@@ -126,11 +141,15 @@ public class AdminAuthService {
       verifyCache.entrySet().removeIf(e -> e.getValue().expiresAt() <= now);
     }
 
-    SupabaseClient.SupabaseUser user = supabase.getUserFromAuthorization("Bearer " + accessToken);
-    if (user == null) {
-      return null;
+    AdminUser admin;
+    try {
+      admin = AdminUser.fromJson(rpc.call("admin_me", Map.of(), accessToken, null));
+    } catch (AdminException e) {
+      if (e.getStatus() == 401 || e.getStatus() == 403) {
+        return null;
+      }
+      throw e;
     }
-    AdminUser admin = loadAdmin(user.id(), user.email());
     if (admin != null) {
       verifyCache.put(cacheKey, new CachedUser(admin, now + VERIFY_CACHE_MILLIS));
     }
@@ -193,38 +212,6 @@ public class AdminAuthService {
 
   // ---------------------------------------------------------------- internals
 
-  private Session toSession(JsonNode body) {
-    String accessToken = body.path("access_token").asText(null);
-    String refreshToken = body.path("refresh_token").asText(null);
-    String userId = body.path("user").path("id").asText(null);
-    String email = body.path("user").path("email").asText(null);
-    if (accessToken == null || refreshToken == null || userId == null) {
-      return null;
-    }
-    AdminUser admin = loadAdmin(userId, email);
-    return admin == null ? null : new Session(accessToken, refreshToken, admin);
-  }
-
-  private AdminUser loadAdmin(String userId, String email) {
-    // userId originates from Supabase Auth, but validate before placing it in a filter anyway.
-    if (!AdminApiController.UUID.matcher(userId).matches()) {
-      return null;
-    }
-    JsonNode rows =
-        data.rows(
-            "profiles",
-            "select=id,username,display_name,role&id=eq." + userId + "&limit=1");
-    if (!rows.isArray() || rows.isEmpty()) {
-      return null;
-    }
-    JsonNode profile = rows.get(0);
-    if (!"admin".equals(profile.path("role").asText())) {
-      return null;
-    }
-    return new AdminUser(
-        userId, email, profile.path("username").asText(""), profile.path("display_name").asText(""));
-  }
-
   private JsonNode tokenRequest(String grantType, ObjectNode payload) {
     try {
       HttpRequest req =
@@ -250,11 +237,9 @@ public class AdminAuthService {
   }
 
   private void requireConfigured() {
-    if (!props.hasEnvVars() || !props.hasAdminClient()) {
+    if (!props.hasEnvVars()) {
       throw new AdminException(
-          503,
-          "NOT_CONFIGURED",
-          "Backend is missing Supabase configuration (URL, anon key and service role key).");
+          503, "NOT_CONFIGURED", "Backend is missing Supabase configuration (URL and anon key).");
     }
   }
 

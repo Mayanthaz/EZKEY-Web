@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
 import { Check, X } from "lucide-react";
 import {
+  ActionDialog,
   FilterSelect,
   PageHeader,
   Pagination,
@@ -12,9 +12,11 @@ import {
   TableState,
   tdClass,
   thClass,
+  type PendingAction,
 } from "@/components/admin/AdminKit";
+import { useAdmin } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
-import { adminFetch, dateTime, useAdminList } from "@/lib/admin/api";
+import { adminAction, can, dateTime, useAdminList } from "@/lib/admin/api";
 
 type VerificationRow = {
   id: string;
@@ -26,35 +28,70 @@ type VerificationRow = {
   created_at: string;
   approved_at: string | null;
   rejected_at: string | null;
-  user: { username: string; display_name: string | null; role: string } | null;
+  rejection_reason: string | null;
+  admin_notes: string | null;
+  didit_approved: boolean;
+  user: { username: string; display_name: string | null; role: string; email: string | null; status: string } | null;
+  reviewer: { admin_name: string } | null;
 };
 
 const STATUSES = ["pending", "submitted", "verified", "rejected"];
 
+/** Shows the business details the applicant entered, if any. */
+function Details({ details }: { details: Record<string, unknown> | null }) {
+  if (!details) return null;
+  const pick = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : null);
+  const items = [
+    ["Store", pick("store_name") ?? pick("storeName") ?? pick("business_name")],
+    ["Country", pick("country") ?? pick("payout_country")],
+    ["Payout", pick("payout_method")],
+  ].filter(([, v]) => v);
+  if (!items.length) return null;
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {items.map(([k, v]) => `${k}: ${v}`).join(" · ")}
+    </p>
+  );
+}
+
 export default function AdminVerificationsPage() {
+  const me = useAdmin();
+  const canReview = can(me, "kyc");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const { data, loading, error, reload } = useAdminList<VerificationRow>("/verifications", { page, status });
+  const [action, setAction] = useState<PendingAction | null>(null);
 
-  const decide = async (row: VerificationRow, decision: "approve" | "reject") => {
-    const name = row.user?.username ?? "this user";
-    const verb = decision === "approve" ? "Approve seller access for" : "Reject the seller application of";
-    if (!window.confirm(`${verb} @${name}?`)) return;
-    try {
-      await adminFetch(`/verifications/${row.id}/decision`, {
-        method: "POST",
-        body: JSON.stringify({ decision }),
-      });
-      toast.success(decision === "approve" ? `@${name} is now a verified seller` : `Rejected @${name}`);
-      await reload();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Action failed");
-    }
-  };
+  const approve = (v: VerificationRow) =>
+    setAction({
+      title: `Approve @${v.user?.username ?? "applicant"} as a seller?`,
+      description:
+        "Didit approved this identity check. Approving makes the account a verified seller, and they are notified.",
+      confirmLabel: "Approve seller",
+      note: "optional",
+      notePlaceholder: "Internal note (not shown to the seller)",
+      run: (note) => adminAction(`/verifications/${v.id}/decision`, { decision: "approve", notes: note || null }),
+      successMessage: `@${v.user?.username ?? "applicant"} is now a verified seller`,
+    });
+
+  const reject = (v: VerificationRow) =>
+    setAction({
+      title: `Reject @${v.user?.username ?? "applicant"}'s application?`,
+      description: "The reason is sent to the applicant. They can submit a new application.",
+      confirmLabel: "Reject application",
+      destructive: true,
+      note: "required",
+      notePlaceholder: "e.g. The name on the document does not match the account.",
+      run: (note) => adminAction(`/verifications/${v.id}/decision`, { decision: "reject", reason: note }),
+      successMessage: "Application rejected",
+    });
 
   return (
     <>
-      <PageHeader title="Seller KYC" description="Review seller verification applications." />
+      <PageHeader
+        title="Seller KYC"
+        description="Two steps: Didit checks the identity document, then an admin approves or rejects the seller."
+      />
       <FilterSelect label="statuses" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={STATUSES} />
 
       <TableCard>
@@ -64,9 +101,9 @@ export default function AdminVerificationsPage() {
               <tr>
                 <th className={thClass}>Applicant</th>
                 <th className={thClass}>Application</th>
-                <th className={thClass}>Provider status</th>
+                <th className={thClass}>Didit check</th>
                 <th className={thClass}>Submitted</th>
-                <th className={thClass}>Actions</th>
+                <th className={thClass}>Decision</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cyber-border">
@@ -75,29 +112,49 @@ export default function AdminVerificationsPage() {
                 <tr key={v.id} className="hover:bg-white/[0.02]">
                   <td className={tdClass}>
                     <p className="font-medium">{v.user?.display_name || v.user?.username || "Unknown"}</p>
-                    <p className="text-xs text-muted-foreground">@{v.user?.username} · {v.user?.role}</p>
+                    <p className="text-xs text-muted-foreground">
+                      @{v.user?.username} · {v.user?.role}
+                      {v.user?.status && v.user.status !== "active" && ` · ${v.user.status}`}
+                    </p>
+                    <p className="break-all text-xs text-muted-foreground/80">{v.user?.email}</p>
+                    <Details details={v.submitted_details} />
                   </td>
-                  <td className={tdClass}><StatusBadge value={v.application_status} /></td>
-                  <td className={`${tdClass} text-muted-foreground`}>{v.status}</td>
+                  <td className={tdClass}>
+                    <StatusBadge value={v.application_status} />
+                    {v.reviewer && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        by {v.reviewer.admin_name} · {dateTime(v.approved_at ?? v.rejected_at)}
+                      </p>
+                    )}
+                    {v.rejection_reason && <p className="mt-1 max-w-[16rem] text-xs text-red-400">{v.rejection_reason}</p>}
+                  </td>
+                  <td className={tdClass}>
+                    <p className={v.didit_approved ? "text-neon-green" : "text-muted-foreground"}>{v.status}</p>
+                    {!v.didit_approved && v.status === "Approved" && (
+                      <p className="text-xs text-red-400">Not a real Didit check</p>
+                    )}
+                  </td>
                   <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{dateTime(v.created_at)}</td>
                   <td className={tdClass}>
-                    <div className="flex gap-2">
-                      {/* Two-stage verification: approve only after Didit approved the identity check
-                          (the backend enforces this too). */}
-                      {v.application_status !== "verified" && v.status === "Approved" && (
-                        <Button size="sm" variant="outline" className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => decide(v, "approve")}>
-                          <Check className="h-3.5 w-3.5" /> Approve
-                        </Button>
-                      )}
-                      {v.application_status !== "verified" && v.status !== "Approved" && (
-                        <span className="self-center text-xs text-muted-foreground">Waiting for Didit</span>
-                      )}
-                      {v.application_status !== "rejected" && (
-                        <Button size="sm" variant="outline" className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => decide(v, "reject")}>
-                          <X className="h-3.5 w-3.5" /> Reject
-                        </Button>
-                      )}
-                    </div>
+                    {canReview ? (
+                      <div className="flex flex-wrap gap-2">
+                        {v.application_status !== "verified" && v.didit_approved && (
+                          <Button size="sm" variant="outline" className="border-neon-green/30 text-neon-green hover:bg-neon-green/10" onClick={() => approve(v)}>
+                            <Check className="h-3.5 w-3.5" /> Approve
+                          </Button>
+                        )}
+                        {v.application_status !== "verified" && !v.didit_approved && (
+                          <span className="self-center text-xs text-muted-foreground">Waiting for Didit</span>
+                        )}
+                        {v.application_status !== "rejected" && (
+                          <Button size="sm" variant="outline" className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => reject(v)}>
+                            <X className="h-3.5 w-3.5" /> Reject
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">View only</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -106,6 +163,8 @@ export default function AdminVerificationsPage() {
         </div>
         <Pagination page={page} pageSize={data?.pageSize ?? 20} total={data?.total ?? 0} onPage={setPage} />
       </TableCard>
+
+      <ActionDialog action={action} onClose={() => setAction(null)} onDone={reload} />
     </>
   );
 }

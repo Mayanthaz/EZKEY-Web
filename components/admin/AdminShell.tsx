@@ -6,7 +6,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
+  Banknote,
   ExternalLink,
+  Flag,
   Gamepad2,
   LayoutDashboard,
   Loader2,
@@ -15,19 +17,34 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Tags,
+  UserCog,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { adminAuth, redirectToLogin, type AdminIdentity } from "@/lib/admin/api";
+import {
+  adminAuth,
+  can,
+  redirectToLogin,
+  roleLabel,
+  type AdminArea,
+  type AdminIdentity,
+} from "@/lib/admin/api";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+/** One entry per admin relationship in the ER diagram. `only` hides it from roles without that area. */
+const NAV: { href: string; label: string; icon: LucideIcon; only?: AdminArea }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/users", label: "Buyers & Sellers", icon: Users },
   { href: "/admin/verifications", label: "Seller KYC", icon: BadgeCheck },
-  { href: "/admin/listings", label: "Listings", icon: ShoppingBag },
-  { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/admin/withdrawals", label: "Withdrawals", icon: Banknote },
   { href: "/admin/disputes", label: "Disputes", icon: AlertTriangle },
+  { href: "/admin/reports", label: "Reports", icon: Flag },
+  { href: "/admin/listings", label: "Listings", icon: ShoppingBag },
+  { href: "/admin/categories", label: "Categories", icon: Tags },
+  { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/admin/admins", label: "Admins", icon: UserCog, only: "admins" },
   { href: "/admin/audit", label: "Audit Log", icon: ScrollText },
 ];
 
@@ -92,6 +109,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const nav = NAV.filter((item) => !item.only || can(admin, item.only));
+
   const isActive = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname === href || pathname?.startsWith(`${href}/`);
 
@@ -108,8 +127,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {admin.displayName || admin.username}
+            <span className="hidden text-right text-sm leading-tight sm:block">
+              <span className="block">{admin.adminName}</span>
+              <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                {roleLabel(admin.role)}
+              </span>
             </span>
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <Link href="/" target="_blank">
@@ -127,7 +149,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {/* Sidebar (desktop) */}
           <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col border-r border-cyber-border bg-cyber-darker/50 p-3 lg:flex">
             <nav className="space-y-1">
-              {NAV.map((item) => (
+              {nav.map((item) => (
                 <Button
                   key={item.href}
                   variant="ghost"
@@ -151,7 +173,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 flex-1">
             {/* Tab bar (mobile) */}
             <div className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-cyber-border px-4 py-3 lg:hidden">
-              {NAV.map((item) => (
+              {nav.map((item) => (
                 <Button
                   key={item.href}
                   variant="ghost"

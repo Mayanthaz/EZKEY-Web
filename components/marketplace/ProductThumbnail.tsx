@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,16 @@ export function ProductThumbnail({
 }: ProductThumbnailProps) {
   const [hasError, setHasError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // An image that finished loading before hydration never fires onLoad.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img?.complete) {
+      if (img.naturalWidth > 0) setIsLoaded(true);
+      else setHasError(true);
+    }
+  }, [src]);
 
   // If no source is provided or image errored out
   if (!src || hasError) {
@@ -59,6 +69,7 @@ export function ProductThumbnail({
       <picture>
         {webpSrc && <source srcSet={webpSrc} type="image/webp" />}
         <img
+          ref={imgRef}
           src={src}
           alt={alt}
           loading={priority ? "eager" : "lazy"}

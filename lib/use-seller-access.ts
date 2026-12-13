@@ -35,7 +35,6 @@ export function useSellerAccess(): boolean | null {
       if (cancelled) return;
       setIsSeller(
         profile?.role === "seller" ||
-          profile?.role === "admin" ||
           verification?.application_status === "verified"
       );
     };

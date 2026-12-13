@@ -5,8 +5,11 @@ import Link from "next/link";
 import {
   AlertTriangle,
   BadgeCheck,
+  Banknote,
   DollarSign,
+  Flag,
   Loader2,
+  Lock,
   ShoppingBag,
   ShoppingCart,
   Users,
@@ -14,22 +17,31 @@ import {
 } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/admin/AdminKit";
 import { useAdmin } from "@/components/admin/AdminShell";
-import { adminFetch, dateTime, money } from "@/lib/admin/api";
+import { adminFetch, dateTime, money, roleLabel } from "@/lib/admin/api";
 
 type Stats = {
   totalUsers: number;
   buyers: number;
   sellers: number;
+  restrictedUsers: number;
   admins: number;
   newUsers7d: number;
   totalListings: number;
   activeListings: number;
   totalOrders: number;
-  pendingVerifications: number;
-  openDisputes: number;
   grossRevenue: number;
   platformFees: number;
-  revenueCapped: boolean;
+  escrowHeld: number;
+  queues: {
+    pendingVerifications: number;
+    readyVerifications: number;
+    openDisputes: number;
+    unassignedDisputes: number;
+    myDisputes: number;
+    pendingWithdrawals: number;
+    pendingWithdrawalAmount: number;
+    openReports: number;
+  };
   ordersByDay: { date: string; orders: number; revenue: number }[];
   recentOrders: {
     id: string;
@@ -104,8 +116,48 @@ export default function AdminDashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        description={`Welcome back, ${admin.displayName || admin.username}. Here's what's happening on EZKEY.`}
+        description={`Welcome back, ${admin.adminName} (${roleLabel(admin.role)}). Here's what needs your attention.`}
       />
+
+      <div>
+        <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Work queues</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Seller KYC to review"
+            value={stats.queues.pendingVerifications}
+            hint={`${stats.queues.readyVerifications} approved by Didit and ready for a decision`}
+            icon={BadgeCheck}
+            href="/admin/verifications"
+            tone="text-neon-orange"
+          />
+          <StatCard
+            label="Open disputes"
+            value={stats.queues.openDisputes}
+            hint={`${stats.queues.unassignedDisputes} unassigned · ${stats.queues.myDisputes} assigned to you`}
+            icon={AlertTriangle}
+            href="/admin/disputes"
+            tone="text-neon-pink"
+          />
+          <StatCard
+            label="Withdrawals to process"
+            value={stats.queues.pendingWithdrawals}
+            hint={`${money(stats.queues.pendingWithdrawalAmount)} requested`}
+            icon={Banknote}
+            href="/admin/withdrawals"
+            tone="text-neon-green"
+          />
+          <StatCard
+            label="Open reports"
+            value={stats.queues.openReports}
+            hint={`${stats.restrictedUsers} accounts suspended or banned`}
+            icon={Flag}
+            href="/admin/reports"
+            tone="text-red-400"
+          />
+        </div>
+      </div>
+
+      <h2 className="-mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Marketplace</h2>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Users" value={stats.totalUsers} hint={`+${stats.newUsers7d} in 7 days · ${stats.sellers} sellers`} icon={Users} href="/admin/users" />
@@ -114,12 +166,11 @@ export default function AdminDashboardPage() {
         <StatCard
           label="Gross revenue"
           value={money(stats.grossRevenue)}
-          hint={`${money(stats.platformFees)} platform fees${stats.revenueCapped ? " · latest 10,000 orders" : ""}`}
+          hint={`${money(stats.platformFees)} platform fees`}
           icon={DollarSign}
           tone="text-neon-green"
         />
-        <StatCard label="Pending seller KYC" value={stats.pendingVerifications} icon={BadgeCheck} href="/admin/verifications" tone="text-neon-orange" />
-        <StatCard label="Open disputes" value={stats.openDisputes} icon={AlertTriangle} href="/admin/disputes" tone="text-neon-pink" />
+        <StatCard label="Held in escrow" value={money(stats.escrowHeld)} hint="Paid, not yet released to sellers" icon={Lock} href="/admin/orders" tone="text-neon-blue" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">

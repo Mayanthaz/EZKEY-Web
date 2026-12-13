@@ -7,6 +7,7 @@ export type MarketListing = {
     price: number;
     original_price: number | null;
     platform: string;
+    region?: string;
     category_slug: string;
     category_name: string;
     seller_id?: string;
@@ -35,7 +36,7 @@ function sanitize(q: string) {
 }
 
 const SELECT = `
-  id, title, slug, price, original_price, platform, thumbnail_url,
+  id, title, slug, price, original_price, platform, region, thumbnail_url,
   stock_count, sold_count, featured, delivery_type, tags, created_at, seller_id,
   category:categories!inner(slug, name),
   seller:profiles!listings_seller_id_fkey(username, display_name, avatar_url, rating)
@@ -50,6 +51,7 @@ function toMarketListing(row: any): MarketListing {
         price: Number(row.price),
         original_price: row.original_price != null ? Number(row.original_price) : null,
         platform: row.platform ?? "other",
+        region: row.region ?? "global",
         category_slug: row.category?.slug ?? "",
         category_name: row.category?.name ?? "",
         seller_id: row.seller_id ?? undefined,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { OrderFulfilmentDialog } from "@/components/seller/OrderFulfilmentDialog";
@@ -244,7 +245,15 @@ export default function SellerOrdersPage() {
                         </p>
                       </td>
                       <td className="r">
-                        {toDeliver ? (
+                        {o.status === "disputed" ? (
+                          <Link
+                            href="/dashboard/seller/disputes"
+                            className="sd-btn-ghost sd-btn-sm"
+                            style={{ color: "#f87171" }}
+                          >
+                            View dispute
+                          </Link>
+                        ) : toDeliver ? (
                           <button
                             type="button"
                             className="sd-btn-primary sd-btn-sm"

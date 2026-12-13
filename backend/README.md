@@ -10,32 +10,48 @@ The admin panel lives in the Next.js app at **`/admin`** (visiting it without a 
 `/admin-api/*` to it (see `rewrites()` in `next.config.ts`), so set `BACKEND_URL` in `.env.local` if
 the backend is not on `http://localhost:8080`.
 
-- **Login**: email + password are checked against Supabase Auth, and the account must have
-  `profiles.role = 'admin'`. Tokens are stored in HttpOnly, SameSite=Strict cookies
+- **Admins** are the rows of `public.admins` (the ER diagram's Admin entity: name, email, phone,
+  role, status, last login). A buyer/seller profile is never an admin by itself; `profiles.role` is
+  only `buyer` or `seller`.
+- **Roles**: `super_admin` (everything, including the Admins page), `moderator` (users, seller KYC,
+  listings, categories, reports), `finance` (withdrawals, disputes), `support` (disputes, reports).
+  Every active admin can view every page.
+- **Workflows run in the database**: each admin read and action is a Postgres function
+  (`public.admin_*`, migration `supabase/migrations/009_admins_and_admin_workflows.sql`). The backend
+  calls it through PostgREST RPC **with the admin's own access token**, so `auth.uid()` is the admin;
+  the function checks the admin's role, changes the rows in one transaction (balances, escrow, keys,
+  listings, notifications) and writes the `admin_audit_log` entry. The admin API does not use the
+  service role key.
+- **Login**: email + password are checked against Supabase Auth, and the account must be an active
+  row in `admins`. Tokens are stored in HttpOnly, SameSite=Strict cookies
   (`ezkey_admin_at` / `ezkey_admin_rt`, 8h). Google/Discord-only accounts cannot log in here; the
   admin account needs a password.
 - **Protection**: every `/api/admin/**` route (except login/refresh/logout) re-verifies the token and
-  the admin role (30s cache), state-changing calls need the `X-Requested-With: ezkey-admin` header,
-  and login is locked for 15 minutes after 5 failed attempts per email + IP.
-- **Needs** `SUPABASE_SERVICE_ROLE_KEY` (same variable the Next.js app already uses) and migration
-  `supabase/migrations/006_admin_audit_log.sql`.
-- **Create the first admin** (Supabase SQL editor, after signing up normally):
+  the admin (30s cache), state-changing calls need the `X-Requested-With: ezkey-admin` header,
+  and login is locked for 15 minutes after 5 failed attempts per email + IP. Database errors come
+  back with their HTTP status and a code (for example `409 DIDIT_NOT_APPROVED`).
+- **Add admins** on the Admins page (super admin). The person signs up on EZKEY first. For the very
+  first admin (Supabase SQL editor, after signing up normally):
 
   ```sql
-  UPDATE public.profiles SET role = 'admin'
-  WHERE id = (SELECT id FROM auth.users WHERE email = 'you@example.com');
+  INSERT INTO public.admins (id, admin_name, email, role)
+  SELECT id, 'Your name', email, 'super_admin' FROM auth.users WHERE email = 'you@example.com';
   ```
 
-| Endpoint | Purpose |
-|---|---|
-| `POST /api/admin/auth/login`, `/refresh`, `/logout`, `GET /me` | Session |
-| `GET /api/admin/stats` | Dashboard numbers |
-| `GET/PATCH /api/admin/users[/{id}]` | List, change role, toggle verified |
-| `GET /api/admin/verifications`, `POST /{id}/decision` | Approve / reject seller KYC |
-| `GET/PATCH /api/admin/listings[/{id}]` | Moderate status, feature |
-| `GET /api/admin/orders` | Read-only order list |
-| `GET/PATCH /api/admin/disputes[/{id}]` | Review and record dispute decisions (does not move escrow funds) |
-| `GET /api/admin/audit-log` | Every admin login and change |
+| Endpoint | Database function | Purpose |
+|---|---|---|
+| `POST /api/admin/auth/login`, `/refresh`, `/logout`, `GET /me` | `admin_record_login`, `admin_me` | Session |
+| `GET /api/admin/stats` | `admin_dashboard` | Dashboard numbers and work queues |
+| `GET /api/admin/users`, `PATCH /{id}`, `POST /{id}/status` | `admin_list_users`, `admin_update_user`, `admin_set_user_status` | Buyers and sellers: role, verified badge, suspend / ban / reactivate |
+| `GET /api/admin/verifications`, `POST /{id}/decision` | `admin_list_verifications`, `admin_review_verification` | Seller KYC (approve only after Didit approved; reject needs a reason) |
+| `GET /api/admin/withdrawals`, `POST /{id}/process` | `admin_list_withdrawals`, `admin_process_withdrawal` | Approve, mark paid, or reject (returns the money to the seller's balance) |
+| `GET /api/admin/disputes`, `POST /{id}/assign`, `POST /{id}/resolve` | `admin_list_disputes`, `admin_assign_dispute`, `admin_resolve_dispute` | Take a dispute, then refund the buyer, release to the seller, or dismiss |
+| `GET /api/admin/reports`, `POST /{id}/review` | `admin_list_reports`, `admin_review_report` | Review, dismiss, remove the listing, suspend or ban the user |
+| `GET/POST /api/admin/categories`, `PUT/DELETE /{id}` | `admin_list_categories`, `admin_save_category`, `admin_delete_category` | Marketplace categories |
+| `GET /api/admin/listings`, `PATCH /{id}` | `admin_list_listings`, `admin_moderate_listing` | Pause / remove (seller is told why), feature |
+| `GET /api/admin/orders` | `admin_list_orders` | Orders with escrow, payment and dispute state |
+| `GET /api/admin/audit-log` | `admin_list_audit` | Every admin login and change |
+| `GET/POST /api/admin/admins` | `admin_list_admins`, `admin_save_admin` | Admin accounts and roles |
 
 ## Seller API
 

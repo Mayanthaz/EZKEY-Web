@@ -15,12 +15,35 @@ export class AdminApiError extends Error {
   }
 }
 
+export type AdminRole = "super_admin" | "moderator" | "finance" | "support";
+
+/** Areas an admin role may change. Every active admin can view everything. */
+export type AdminArea =
+  | "users"
+  | "kyc"
+  | "listings"
+  | "categories"
+  | "reports"
+  | "disputes"
+  | "withdrawals"
+  | "admins";
+
+/** The signed-in row of public.admins (from admin_me()). */
 export type AdminIdentity = {
   id: string;
   email: string | null;
-  username: string;
-  displayName: string;
+  adminName: string;
+  phone: string | null;
+  role: AdminRole;
+  status: string;
+  lastLoginAt: string | null;
+  permissions: AdminArea[];
 };
+
+export const can = (admin: AdminIdentity, area: AdminArea) => admin.permissions.includes(area);
+
+export const roleLabel = (role: string | null | undefined) =>
+  (role ?? "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 function request(path: string, init: RequestInit = {}) {
   return fetch(`${BASE}${path}`, {
@@ -110,6 +133,18 @@ export const adminAuth = {
     return (await res.json()).admin as AdminIdentity;
   },
 };
+
+/** POST/PUT/PATCH/DELETE to an admin workflow endpoint. */
+export function adminAction<T = { ok: boolean }>(
+  path: string,
+  body?: Record<string, unknown>,
+  method: "POST" | "PUT" | "PATCH" | "DELETE" = "POST",
+) {
+  return adminFetch<T>(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
 
 export type Paged<T> = { rows: T[]; total: number; page: number; pageSize: number };
 

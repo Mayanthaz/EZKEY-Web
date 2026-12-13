@@ -12,6 +12,7 @@ import {
   tdClass,
   thClass,
 } from "@/components/admin/AdminKit";
+import Link from "next/link";
 import { dateTime, money, useAdminList } from "@/lib/admin/api";
 
 type OrderRow = {
@@ -25,6 +26,9 @@ type OrderRow = {
   buyer: { username: string } | null;
   seller: { username: string } | null;
   listing: { title: string } | null;
+  escrow_status: string | null;
+  payment_status: string | null;
+  dispute: { id: string; status: string } | null;
 };
 
 const STATUSES = ["pending", "paid", "processing", "delivered", "completed", "cancelled", "refunded", "disputed"];
@@ -42,7 +46,10 @@ export default function AdminOrdersPage() {
 
   return (
     <>
-      <PageHeader title="Orders" description="All marketplace orders (read-only)." />
+      <PageHeader
+        title="Orders"
+        description="All marketplace orders with their escrow and payment state. Order problems are handled as disputes."
+      />
       <div className="flex flex-col gap-3 sm:flex-row">
         <SearchBox placeholder="Search order number…" onSearch={onSearch} />
         <FilterSelect label="statuses" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={STATUSES} />
@@ -60,11 +67,12 @@ export default function AdminOrdersPage() {
                 <th className={thClass}>Total</th>
                 <th className={thClass}>Fee</th>
                 <th className={thClass}>Status</th>
+                <th className={thClass}>Escrow</th>
                 <th className={thClass}>Placed</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cyber-border">
-              <TableState loading={loading} error={error} empty={!data?.rows.length} colSpan={8} />
+              <TableState loading={loading} error={error} empty={!data?.rows.length} colSpan={9} />
               {data?.rows.map((o) => (
                 <tr key={o.id} className="hover:bg-white/[0.02]">
                   <td className={`${tdClass} font-mono text-xs`}>{o.order_number}</td>
@@ -76,7 +84,18 @@ export default function AdminOrdersPage() {
                   <td className={tdClass}>@{o.seller?.username ?? "unknown"}</td>
                   <td className={`${tdClass} font-medium`}>{money(o.total_price)}</td>
                   <td className={`${tdClass} text-muted-foreground`}>{money(o.platform_fee)}</td>
-                  <td className={tdClass}><StatusBadge value={o.status} /></td>
+                  <td className={tdClass}>
+                    <StatusBadge value={o.status} />
+                    {o.dispute && (
+                      <Link href="/admin/disputes" className="mt-1 block text-xs text-neon-pink hover:underline">
+                        Dispute: {o.dispute.status.replace(/_/g, " ")}
+                      </Link>
+                    )}
+                  </td>
+                  <td className={tdClass}>
+                    {o.escrow_status ? <StatusBadge value={o.escrow_status} /> : <span className="text-xs text-muted-foreground">—</span>}
+                    {o.payment_status && <p className="mt-1 text-xs text-muted-foreground">Payment {o.payment_status}</p>}
+                  </td>
                   <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{dateTime(o.created_at)}</td>
                 </tr>
               ))}

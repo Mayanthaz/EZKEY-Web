@@ -2,7 +2,8 @@
 // EZKEY — Type Definitions
 // ============================================================
 
-export type UserRole = "buyer" | "seller" | "admin";
+/** Admins are separate accounts in public.admins, not a profile role. */
+export type UserRole = "buyer" | "seller";
 
 export type ListingStatus = "draft" | "active" | "paused" | "sold_out" | "removed";
 export type DeliveryType = "instant" | "manual" | "service";

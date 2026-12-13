@@ -19,7 +19,7 @@ type AuditRow = {
   details: Record<string, unknown> | null;
   ip_address: string | null;
   created_at: string;
-  admin: { username: string } | null;
+  admin: { admin_name: string | null; email: string | null; role: string | null } | null;
 };
 
 export default function AdminAuditPage() {
@@ -47,7 +47,10 @@ export default function AdminAuditPage() {
               {data?.rows.map((r) => (
                 <tr key={r.id} className="hover:bg-white/[0.02]">
                   <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{dateTime(r.created_at)}</td>
-                  <td className={tdClass}>@{r.admin?.username ?? "unknown"}</td>
+                  <td className={tdClass}>
+                    <p>{r.admin?.admin_name ?? "unknown"}</p>
+                    <p className="text-xs capitalize text-muted-foreground">{r.admin?.role?.replace(/_/g, " ")}</p>
+                  </td>
                   <td className={`${tdClass} font-mono text-xs`}>{r.action}</td>
                   <td className={tdClass}>
                     <p className="capitalize">{r.target_type.replace(/_/g, " ")}</p>

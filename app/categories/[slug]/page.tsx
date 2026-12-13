@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft, ChevronRight, Gamepad2, Zap, Star, BadgeCheck } from "lucide-react";
 import { MOCK_LISTINGS, MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
+import { getListings } from "@/lib/listings";
 
 export function generateStaticParams() {
   return MOCK_CATEGORIES.map((category) => ({
@@ -29,14 +31,24 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+type Props = { params: Promise<{ slug: string }> };
+
+export default function CategoryPage(props: Props) {
+  return (
+    <Suspense fallback={<div className="pt-24 min-h-screen bg-cyber-dark" />}>
+      <CategoryContent {...props} />
+    </Suspense>
+  );
+}
+
+async function CategoryContent({ params }: Props) {
   const { slug } = await params;
   const category = MOCK_CATEGORIES.find((c) => c.slug === slug);
-  const listings = MOCK_LISTINGS.filter((l) => l.category_slug === slug);
+  const realListings = category ? await getListings({ category: slug }) : [];
+  const listings = [
+    ...realListings,
+    ...MOCK_LISTINGS.filter((l) => l.category_slug === slug),
+  ];
 
   if (!category) {
     return (

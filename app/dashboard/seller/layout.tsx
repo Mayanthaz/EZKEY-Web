@@ -38,7 +38,6 @@ export default async function SellerDashboardGate({
 
   const isAuthorized =
     profile?.role === "seller" ||
-    profile?.role === "admin" ||
     profile?.is_verified === true ||
     (!verificationError &&
       (verification?.application_status === "verified" ||

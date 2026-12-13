@@ -13,8 +13,10 @@ import {
   ChevronRight,
   CheckCircle,
   AlertTriangle,
+  Monitor,
+  Globe,
 } from "lucide-react";
-import { MOCK_LISTINGS, PLATFORM_LABELS } from "@/lib/constants";
+import { MOCK_LISTINGS, MOCK_REVIEWS, PLATFORM_LABELS } from "@/lib/constants";
 import { getListingBySlug, getListingReviews } from "@/lib/listings";
 import { timeAgo } from "@/lib/utils";
 import ProductActions from "@/components/marketplace/ProductActions";
@@ -41,6 +43,11 @@ export async function generateMetadata({
       description: `Buy ${listing.title} securely on EZKEY marketplace. ${listing.delivery_type === "instant" ? "Instant delivery!" : "Fast delivery!"} Buyer protection included.`,
     },
   };
+}
+
+function formatRegion(region?: string) {
+  if (!region || region.toLowerCase() === "global") return "Global";
+  return region.length <= 3 ? region.toUpperCase() : region[0].toUpperCase() + region.slice(1);
 }
 
 async function ListingContent({
@@ -76,7 +83,9 @@ async function ListingContent({
   ).slice(0, 4);
 
   const isDbListing = "seller_id" in listing && typeof listing.seller_id === "string";
-  const reviews = isDbListing ? await getListingReviews(listing.id) : [];
+  const reviews = isDbListing
+    ? await getListingReviews(listing.id)
+    : MOCK_REVIEWS[listing.id] ?? [];
   const reviewCount = reviews.length;
   const averageRating =
     reviewCount > 0
@@ -305,6 +314,26 @@ async function ListingContent({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Product details */}
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { icon: Monitor, label: "Platform", value: PLATFORM_LABELS[listing.platform] || listing.platform },
+                  { icon: Globe, label: "Region", value: formatRegion(listing.region) },
+                  { icon: Zap, label: "Delivery", value: listing.delivery_type === "instant" ? "Instant" : "Manual" },
+                ].map(({ icon: Icon, label, value }) => (
+                  <div
+                    key={label}
+                    className="p-2.5 bg-cyber-surface/50 border border-cyber-border/50 rounded-xl"
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <Icon className="w-3 h-3" />
+                      {label}
+                    </div>
+                    <p className="text-sm font-semibold mt-0.5 truncate">{value}</p>
+                  </div>
+                ))}
               </div>
 
               {/* Stock */}
