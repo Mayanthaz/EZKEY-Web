@@ -1,6 +1,7 @@
 package com.ezkey.payment;
 
 import com.ezkey.delivery.InstantDeliveryService;
+import com.ezkey.receipt.PaymentReceiptService;
 import com.ezkey.seller.data.Rows;
 import com.ezkey.seller.data.SellerDataClient;
 import com.ezkey.seller.error.SellerException;
@@ -33,12 +34,15 @@ public class PaymentSettlementService {
   private final SellerDataClient data;
   private final PayHereApiClient payhereApi;
   private final InstantDeliveryService delivery;
+  private final PaymentReceiptService receipts;
 
   public PaymentSettlementService(
-      SellerDataClient data, PayHereApiClient payhereApi, InstantDeliveryService delivery) {
+      SellerDataClient data, PayHereApiClient payhereApi, InstantDeliveryService delivery,
+      PaymentReceiptService receipts) {
     this.data = data;
     this.payhereApi = payhereApi;
     this.delivery = delivery;
+    this.receipts = receipts;
   }
 
   public boolean isApiEnabled() {
@@ -122,8 +126,52 @@ public class PaymentSettlementService {
     // delivery that cannot happen yet is retried by InstantDeliveryJob.
     if (outcome != PaidOutcome.NEEDS_REVIEW) {
       delivery.deliver(orderId);
+      // Email the buyer their receipt (in the background, exactly once per payment). After
+      // delivery, so it can say whether the key is already in their vault.
+      receipts.sendSoon(paymentRowId);
     }
     return outcome;
+  }
+
+  /**
+   * An order that {@code place_order} already paid from the buyer's balance (order paid, escrow
+   * held): records the succeeded payment, which instant delivery requires, then delivers and
+   * emails the receipt exactly like a PayHere payment. Returns whether the key is delivered.
+   */
+  public boolean settleBalanceOrder(String orderId, BigDecimal amount, String currency) {
+    String id = SellerDataClient.uuid(orderId);
+    Map<String, Object> payment = new LinkedHashMap<>();
+    payment.put("order_id", id);
+    payment.put("amount", PayHereSigner.formatAmount(amount));
+    payment.put("currency", currency);
+    payment.put("payment_method", "balance");
+    payment.put("gateway", "balance");
+    payment.put("gateway_method", "EZKEY_BALANCE");
+    payment.put("status", "succeeded");
+    payment.put("transaction_ref", "BAL-" + id);
+    payment.put("paid_at", Instant.now().toString());
+    String paymentRowId;
+    try {
+      // Migration 021 writes this row inside place_order's transaction; older databases don't.
+      JsonNode existing = data.firstRow("payments",
+          "select=id&transaction_ref=eq." + SellerDataClient.enc("BAL-" + id));
+      if (existing != null) {
+        paymentRowId = Rows.text(existing, "id");
+      } else {
+        JsonNode inserted = data.insert("payments", payment);
+        JsonNode row = inserted != null && inserted.isArray() ? inserted.path(0) : inserted;
+        paymentRowId = Rows.text(row, "id");
+      }
+    } catch (RuntimeException e) {
+      // The money is already taken and the order is paid; the seller can still deliver by hand.
+      log.error("BALANCE PAYMENT NOT RECORDED for paid order {}: {}", id, e.getMessage());
+      return false;
+    }
+    boolean delivered = delivery.deliver(id) == InstantDeliveryService.Outcome.DELIVERED;
+    if (paymentRowId != null) {
+      receipts.sendSoon(paymentRowId);
+    }
+    return delivered;
   }
 
   private PaidOutcome stateAfterRace(String orderId) {

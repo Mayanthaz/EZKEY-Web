@@ -43,16 +43,19 @@ public class PayHereNotifyService {
   private final SellerDataClient data;
   private final PaymentSettlementService settlement;
   private final PayHereApiClient payhereApi;
+  private final WalletTopUpService topUps;
 
   public PayHereNotifyService(
       AppProperties props,
       SellerDataClient data,
       PaymentSettlementService settlement,
-      PayHereApiClient payhereApi) {
+      PayHereApiClient payhereApi,
+      WalletTopUpService topUps) {
     this.props = props;
     this.data = data;
     this.settlement = settlement;
     this.payhereApi = payhereApi;
+    this.topUps = topUps;
   }
 
   public Result handle(Map<String, String> p, String remoteIp) {
@@ -88,6 +91,10 @@ public class PayHereNotifyService {
     }
 
     // ---- authentic from here on ----
+    if (orderId.startsWith(WalletTopUpService.ORDER_PREFIX)) {
+      record(p, true, topUp(orderId, amount, currency, p), remoteIp);
+      return Result.OK;
+    }
     if (!SellerDataClient.isUuid(orderId)) {
       record(p, true, "unknown_order", remoteIp);
       return Result.OK;
@@ -120,6 +127,29 @@ public class PayHereNotifyService {
     };
     record(p, true, outcome, remoteIp);
     return Result.OK;
+  }
+
+  // ------------------------------------------------------------------ wallet top-ups
+
+  private String topUp(String orderId, String amount, String currency, Map<String, String> p) {
+    JsonNode top = topUps.findByOrderId(orderId.trim());
+    if (top == null) {
+      log.warn("PayHere notification for unknown top-up {}", safe(orderId));
+      return "unknown_top_up";
+    }
+    if (!amountMatches(amount, Rows.money(top, "amount"))
+        || !currency.trim().equalsIgnoreCase(Rows.text(top, "currency"))) {
+      Map<String, Object> patch = new LinkedHashMap<>();
+      patch.put("needs_review", true);
+      patch.put("review_reason", PaymentSettlementService.truncate("PayHere reported "
+          + safe(amount) + " " + safe(currency) + " but the top-up expects "
+          + Rows.text(top, "amount") + " " + Rows.text(top, "currency") + ".", 500));
+      data.patch("wallet_top_ups", "id=eq." + SellerDataClient.uuid(Rows.text(top, "id")), patch);
+      log.error("PayHere amount/currency mismatch on top-up {}: got {} {}",
+          Rows.text(top, "reference"), safe(amount), safe(currency));
+      return "amount_mismatch";
+    }
+    return topUps.handleNotification(top, p);
   }
 
   // ------------------------------------------------------------------ status handlers

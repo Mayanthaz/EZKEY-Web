@@ -11,7 +11,7 @@ export type Platform = "steam" | "epic" | "origin" | "uplay" | "gog" | "xbox" | 
 
 export type OrderStatus = "pending" | "paid" | "processing" | "delivered" | "completed" | "cancelled" | "refunded" | "disputed";
 export type EscrowStatus = "pending" | "held" | "released" | "completed" | "disputed" | "refunded";
-export type PaymentMethod = "stripe" | "paypal" | "balance";
+export type PaymentMethod = "stripe" | "paypal" | "balance" | "payhere";
 
 export type DisputeReason = "not_delivered" | "wrong_item" | "invalid_key" | "fraud" | "other";
 export type DisputeStatus = "open" | "under_review" | "resolved_buyer" | "resolved_seller" | "closed";

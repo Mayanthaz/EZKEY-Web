@@ -33,6 +33,47 @@ function VerifyEmailContent() {
     }
   }, [emailFromParams]);
 
+  // The code is often entered in another tab (the email's "Open verification page" button opens
+  // a new one). Both tabs share the login cookies, so once that tab verifies, this one must not
+  // ask for the code again: check on load, when the tab is shown again, and on sign-in events.
+  useEffect(() => {
+    const supabase = createClient();
+    let redirected = false;
+
+    const finishIfVerified = async () => {
+      if (redirected) return;
+      const { data } = await supabase.auth.getUser();
+      const user = data.user;
+      if (!user?.email_confirmed_at) return;
+      // Only for the account this page is for (when we know it), not some other signed-in user.
+      const pending = (
+        emailFromParams || window.sessionStorage.getItem("ezkey:pending-signup-email") || ""
+      ).trim().toLowerCase();
+      if (pending && user.email?.toLowerCase() !== pending) return;
+
+      redirected = true;
+      window.sessionStorage.removeItem("ezkey:pending-signup-email");
+      setSuccess(true);
+      setTimeout(() => window.location.replace("/dashboard"), 1200);
+    };
+
+    void finishIfVerified();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void finishIfVerified();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email_confirmed_at) void finishIfVerified();
+    });
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      listener.subscription.unsubscribe();
+    };
+  }, [emailFromParams]);
+
   useEffect(() => {
     if (didInitialFocus.current) {
       return;

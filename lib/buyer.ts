@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 
-// Buyer-side database functions (supabase/migrations/010 and 012).
+// Buyer-side database functions (supabase/migrations/010, 012 and 018).
 
 export type BuyerSummary = {
   balance: number;
@@ -50,11 +50,7 @@ export const getBuyerSummary = () => rpc<BuyerSummary>("buyer_summary");
 
 export const listBuyerKeys = () => rpc<{ rows: BuyerKey[] }>("buyer_list_keys").then((r) => r.rows);
 
-export const topUpBalance = (amount: number, method: "card" | "paypal" = "card") =>
-  rpc<{ balance: number; amount: number; reference: string }>("buyer_top_up", {
-    p_amount: amount,
-    p_method: method,
-  });
+// Adding funds goes through PayHere: see components/buyer/TopUpDialog.tsx (migration 018).
 
 /** Pays from the buyer's balance; the money is held in escrow until delivery is confirmed. */
 export const placeOrder = (listingId: string, quantity: number) =>
@@ -66,7 +62,7 @@ export const placeOrder = (listingId: string, quantity: number) =>
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Demo listings from lib/constants use ids like "demo-…" and cannot be bought. */
+/** Only database listings (UUID ids) can be bought or added to the cart. */
 export const isPurchasable = (listingId?: string) => !!listingId && UUID_RE.test(listingId);
 
 export const formatUsd = (n: number | string | null | undefined) =>

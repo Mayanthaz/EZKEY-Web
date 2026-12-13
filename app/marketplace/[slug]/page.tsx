@@ -16,11 +16,12 @@ import {
   Monitor,
   Globe,
 } from "lucide-react";
-import { MOCK_REVIEWS, PLATFORM_LABELS } from "@/lib/constants";
+import { PLATFORM_LABELS } from "@/lib/constants";
 import { getListingBySlug, getListings, getListingReviews } from "@/lib/listings";
 import { timeAgo } from "@/lib/utils";
 import { storeHref, storeName } from "@/lib/store";
 import ProductActions from "@/components/marketplace/ProductActions";
+import ReportButton from "@/components/marketplace/ReportButton";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 
 // Generate metadata dynamically for SEO
@@ -84,10 +85,7 @@ async function ListingContent({
     .filter((l) => l.id !== listing.id)
     .slice(0, 4);
 
-  const isDbListing = "seller_id" in listing && typeof listing.seller_id === "string";
-  const reviews = isDbListing
-    ? await getListingReviews(listing.id)
-    : MOCK_REVIEWS[listing.id] ?? [];
+  const reviews = await getListingReviews(listing.id);
   const reviewCount = reviews.length;
   const averageRating =
     reviewCount > 0
@@ -377,11 +375,7 @@ async function ListingContent({
                 listingId={listing.id}
                 title={listing.title}
                 price={listing.price}
-                sellerId={
-                  "seller_id" in listing && typeof listing.seller_id === "string"
-                    ? listing.seller_id
-                    : undefined
-                }
+                sellerId={listing.seller_id}
               />
 
               {/* Trust indicators */}
@@ -402,6 +396,12 @@ async function ListingContent({
                   <AlertTriangle className="w-4 h-4 text-neon-orange shrink-0" />
                   <span>Report issues within 48 hours for full refund</span>
                 </div>
+                <ReportButton
+                  listingId={listing.id}
+                  sellerId={listing.seller_id}
+                  targetName={listing.title}
+                  redirectPath={`/marketplace/${listing.slug}`}
+                />
               </div>
 
               {/* Tags */}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import MarketplaceClient from "./MarketplaceClient";
-import { getListings } from "@/lib/listings";
+import { getCategories, getListings } from "@/lib/listings";
 
 export const metadata: Metadata = {
   title: "Marketplace",
@@ -17,10 +17,11 @@ async function MarketplaceData({ searchParams }: Props) {
   const { q = "", category, platform } = await searchParams;
   // Fetch all active listings once; the client does instant filtering on top.
   // (For a large catalogue, pass q/category/platform to getListings instead.)
-  const listings = await getListings();
+  const [listings, categories] = await Promise.all([getListings(), getCategories()]);
   return (
     <MarketplaceClient
       listings={listings}
+      categories={categories.map(({ slug, name }) => ({ slug, name }))}
       initialQuery={q}
       initialCategory={category ?? null}
       initialPlatform={platform ?? null}

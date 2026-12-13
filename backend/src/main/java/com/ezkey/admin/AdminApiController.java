@@ -393,9 +393,23 @@ public class AdminApiController {
       @RequestParam(defaultValue = "20") int pageSize,
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String status,
+      @RequestParam(required = false) String sellerId,
       HttpServletRequest request) {
+    if (sellerId != null && !sellerId.isBlank()) {
+      requireUuid(sellerId);
+    } else {
+      sellerId = null;
+    }
     return call(request, "admin_list_listings",
-        args("p_q", q, "p_status", status, "p_page", page, "p_page_size", pageSize));
+        args("p_q", q, "p_status", status, "p_page", page, "p_page_size", pageSize,
+            "p_seller_id", sellerId));
+  }
+
+  /** Sellers / shops with listing counts, for the "by seller" view of the listings page. */
+  @GetMapping("/listings/sellers")
+  public JsonNode listingSellers(
+      @RequestParam(required = false) String q, HttpServletRequest request) {
+    return call(request, "admin_list_listing_sellers", args("p_q", q));
   }
 
   @PatchMapping("/listings/{id}")
@@ -416,6 +430,21 @@ public class AdminApiController {
       HttpServletRequest request) {
     return call(request, "admin_list_orders",
         args("p_q", q, "p_status", status, "p_page", page, "p_page_size", pageSize));
+  }
+
+  // ================================================================ payments
+
+  /** Payment references: order payments and wallet top-ups. kind: order | wallet_top_up | balance_top_up. */
+  @GetMapping("/payments")
+  public JsonNode payments(
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String kind,
+      @RequestParam(required = false) String status,
+      HttpServletRequest request) {
+    return call(request, "admin_list_payments",
+        args("p_q", q, "p_kind", kind, "p_status", status, "p_page", page, "p_page_size", pageSize));
   }
 
   // ================================================================ audit log & admins

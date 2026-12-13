@@ -41,18 +41,21 @@ public class CheckoutService {
   private final SellerRateLimiter rateLimiter;
   private final PaymentSettlementService settlement;
   private final PayHereApiClient payhereApi;
+  private final BillingDetailsStore billing;
 
   public CheckoutService(
       AppProperties props,
       SellerDataClient data,
       SellerRateLimiter rateLimiter,
       PaymentSettlementService settlement,
-      PayHereApiClient payhereApi) {
+      PayHereApiClient payhereApi,
+      BillingDetailsStore billing) {
     this.props = props;
     this.data = data;
     this.rateLimiter = rateLimiter;
     this.settlement = settlement;
     this.payhereApi = payhereApi;
+    this.billing = billing;
   }
 
   // ------------------------------------------------------------------ start
@@ -149,12 +152,97 @@ public class CheckoutService {
 
     log.info("PayHere checkout started: order {} buyer {} amount {} {}",
         orderId, buyer.id(), PayHereSigner.formatAmount(amount), currency);
+    billing.save(buyer.id(), req);
 
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("order_id", orderId);
     out.put("order_number", Rows.text(order, "order_number"));
     out.put("action", ph.checkoutUrl());
     out.put("fields", fields);
+    return out;
+  }
+
+  // ------------------------------------------------------------------ pay from balance
+
+  /**
+   * Pays from the buyer's EZKEY balance. {@code place_order} (run as the buyer) checks stock and
+   * the balance and deducts it under row locks, so the order is paid when it returns; this then
+   * records the payment and delivers an instant listing straight away. No gateway is involved.
+   */
+  public Map<String, Object> payWithBalance(
+      BuyerAuthService.Buyer buyer, BalanceCheckoutRequest req) {
+    String key = req.idempotencyKey() == null ? null : buyer.id() + ":" + req.idempotencyKey();
+    if (key != null) {
+      expireIdempotency();
+      Map<String, Object> earlier = balanceResults.get(key);
+      if (earlier != null) {
+        return earlier; // a retry of a checkout that already went through
+      }
+    }
+    synchronized (balanceLocks.computeIfAbsent(buyer.id(), k -> new Object())) {
+      if (key != null && balanceResults.containsKey(key)) {
+        return balanceResults.get(key);
+      }
+      Map<String, Object> result = payWithBalanceOnce(buyer, req);
+      if (key != null) {
+        result.put("_at", System.currentTimeMillis());
+        balanceResults.put(key, result);
+      }
+      return result;
+    }
+  }
+
+  private final java.util.concurrent.ConcurrentHashMap<String, Map<String, Object>> balanceResults =
+      new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.concurrent.ConcurrentHashMap<String, Object> balanceLocks =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  private void expireIdempotency() {
+    long cutoff = System.currentTimeMillis() - Duration.ofMinutes(30).toMillis();
+    balanceResults.values().removeIf(r -> r.get("_at") instanceof Long at && at < cutoff);
+    if (balanceLocks.size() > 10_000) {
+      balanceLocks.clear();
+    }
+  }
+
+  private Map<String, Object> payWithBalanceOnce(
+      BuyerAuthService.Buyer buyer, BalanceCheckoutRequest req) {
+    rateLimiter.check(SellerRateLimiter.Limit.CHECKOUT, buyer.id());
+
+    String listingId = SellerDataClient.uuid(req.listingId());
+    JsonNode listing = data.firstRow(
+        "listings", "select=id,seller_id,currency,status&id=eq." + listingId);
+    if (listing == null || !"active".equals(Rows.text(listing, "status"))) {
+      throw SellerException.notFound("This listing is not available.");
+    }
+    String currency = Rows.text(listing, "currency", "USD").toUpperCase(Locale.ROOT);
+    if (!"USD".equals(currency)) {
+      throw new SellerException(400, "CURRENCY_NOT_SUPPORTED",
+          "Your balance is in USD; pay for this listing with PayHere instead.");
+    }
+
+    Map<String, Object> args = new LinkedHashMap<>();
+    args.put("p_listing_id", listingId);
+    args.put("p_quantity", req.quantity());
+    args.put("p_payment_method", "balance");
+    JsonNode placed = data.rpcAsUser("place_order", args, buyer.accessToken());
+    String orderId = SellerDataClient.uuid(placed.path("order_id").asText(null));
+
+    JsonNode order = settlement.order(orderId);
+    if (order == null || !buyer.id().equals(Rows.text(order, "buyer_id"))) {
+      throw SellerException.serverError("Order could not be created.");
+    }
+    BigDecimal amount = Rows.money(order, "total_price");
+    boolean delivered = settlement.settleBalanceOrder(orderId, amount, currency);
+
+    log.info("Balance checkout: order {} buyer {} amount {} {} delivered={}",
+        orderId, buyer.id(), PayHereSigner.formatAmount(amount), currency, delivered);
+
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("order_id", orderId);
+    out.put("order_number", Rows.text(order, "order_number"));
+    out.put("total_price", amount);
+    out.put("delivered", delivered);
     return out;
   }
 
@@ -228,7 +316,7 @@ public class CheckoutService {
 
   // ------------------------------------------------------------------ helpers
 
-  private void requireConfigured(AppProperties.PayHere ph) {
+  void requireConfigured(AppProperties.PayHere ph) {
     if (!ph.isConfigured()) {
       throw new SellerException(503, "PAYMENTS_NOT_CONFIGURED",
           "Payments are not available right now.");

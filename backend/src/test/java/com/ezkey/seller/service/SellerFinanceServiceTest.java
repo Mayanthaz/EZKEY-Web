@@ -29,8 +29,18 @@ class SellerFinanceServiceTest {
   private final SellerDataClient data = mock(SellerDataClient.class);
   private final KeyEncryptionService crypto =
       new KeyEncryptionService("0123456789abcdef0123456789abcdef-test-only");
+  private final SellerSettingsService settings = mock(SellerSettingsService.class);
+
+  @org.junit.jupiter.api.BeforeEach
+  void savedBankAndCompletedSales() throws Exception {
+    when(settings.savedBankDetails(anyString())).thenReturn("Chase 1234 5678 4821");
+    // $1000 of completed sales and no earlier payouts, unless a test says otherwise.
+    when(data.rows(eq("orders"), anyString())).thenReturn(json(
+        "[{\"status\":\"completed\",\"total_price\":1000,\"platform_fee\":0}]"));
+    when(data.rows(eq("withdrawals"), anyString())).thenReturn(json("[]"));
+  }
   private final SellerFinanceService finance =
-      new SellerFinanceService(data, new SellerOrderService(data), crypto);
+      new SellerFinanceService(data, new SellerOrderService(data), crypto, settings);
 
   private static PayoutRequest payout(String amount) {
     return new PayoutRequest(new BigDecimal(amount), "bank_transfer", "Chase 1234 5678 4821");
@@ -120,6 +130,47 @@ class SellerFinanceServiceTest {
     verify(data).patch(eq("profiles"), contains("balance=eq.80"),
         eq(Map.of("balance", new BigDecimal("100.00"))));
     verify(data, times(2)).patch(eq("profiles"), anyString(), any());
+  }
+
+  @Test
+  void topUpMoneyCannotBeCashedOut() throws Exception {
+    // $500 balance, but only $30 of it came from completed sales and $10 was already paid out.
+    when(data.rows(eq("orders"), anyString())).thenReturn(json(
+        "[{\"status\":\"completed\",\"total_price\":30,\"platform_fee\":0},"
+            + "{\"status\":\"delivered\",\"total_price\":100,\"platform_fee\":0}]"));
+    when(data.rows(eq("withdrawals"), anyString())).thenReturn(json("[{\"amount\":10}]"));
+    when(data.firstRow(eq("profiles"), anyString())).thenReturn(json("{\"balance\":500}"));
+
+    assertThatThrownBy(() -> finance.requestPayout(SELLER, payout("50")))
+        .isInstanceOfSatisfying(SellerException.class, e -> assertThat(e.getMessage())
+            .isEqualTo("Only $20.00 of your balance comes from completed sales and can be paid out."));
+    verify(data, never()).patch(anyString(), anyString(), any());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void payoutGoesToTheSavedBankAccountNotTheRequest() throws Exception {
+    when(data.firstRow(eq("profiles"), anyString())).thenReturn(json("{\"balance\":100}"));
+    when(data.patch(eq("profiles"), anyString(), any())).thenReturn(json("[{}]"));
+    ArgumentCaptor<Map<String, Object>> row = ArgumentCaptor.forClass(Map.class);
+    when(data.insert(eq("withdrawals"), row.capture())).thenReturn(json("[{\"id\":\"w1\"}]"));
+
+    finance.requestPayout(SELLER,
+        new PayoutRequest(new BigDecimal("20"), "bank_transfer", "Attacker Bank 9999"));
+
+    String stored = crypto.decrypt((String) row.getValue().get("account_reference"),
+        SellerFinanceService.destinationContext(SELLER));
+    assertThat(stored).isEqualTo("Chase 1234 5678 4821");
+  }
+
+  @Test
+  void payoutNeedsSavedBankDetails() throws Exception {
+    when(settings.savedBankDetails(anyString())).thenReturn("");
+
+    assertThatThrownBy(() -> finance.requestPayout(SELLER, payout("20")))
+        .isInstanceOfSatisfying(SellerException.class, e -> assertThat(e.getMessage())
+            .isEqualTo("Add your bank details in Settings before requesting a payout."));
+    verify(data, never()).patch(anyString(), anyString(), any());
   }
 
   @Test

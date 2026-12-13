@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Key, Loader2, Scale, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Key, Loader2, Scale, Search, Star } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OpenDisputeDialog } from "@/components/disputes/OpenDisputeDialog";
+import { ReviewDialog, loadMyReviews, type MyReview } from "@/components/buyer/ReviewDialog";
 import {
   confirmDelivery,
   errorMessage,
@@ -47,10 +48,14 @@ export default function BuyerOrdersPage() {
   const [disputing, setDisputing] = useState<BuyerOrderRow | null>(null);
   const [confirming, setConfirming] = useState<BuyerOrderRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviews, setReviews] = useState<Map<string, MyReview>>(new Map());
+  const [reviewing, setReviewing] = useState<BuyerOrderRow | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setOrders(await listBuyerOrders());
+      const [rows, mine] = await Promise.all([listBuyerOrders(), loadMyReviews()]);
+      setOrders(rows);
+      setReviews(mine);
       setError(null);
     } catch (e) {
       setError(errorMessage(e, "Could not load your orders."));
@@ -67,8 +72,11 @@ export default function BuyerOrdersPage() {
     try {
       await confirmDelivery(confirming.id);
       toast.success("Thanks! The seller has been paid.");
+      const justConfirmed = confirming;
       setConfirming(null);
       await load();
+      // Ask for a review right after a confirmed delivery.
+      setReviewing(justConfirmed);
     } catch (e) {
       toast.error(errorMessage(e, "Could not confirm the order."));
     } finally {
@@ -186,6 +194,17 @@ export default function BuyerOrdersPage() {
                         </Link>
                       </Button>
                     )}
+                    {order.status === "completed" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 text-xs text-yellow-400 hover:bg-yellow-400/10"
+                        onClick={() => setReviewing(order)}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${reviews.has(order.id) ? "fill-yellow-400" : ""}`} />
+                        {reviews.has(order.id) ? `${reviews.get(order.id)!.rating}★ Edit review` : "Leave a review"}
+                      </Button>
+                    )}
                     {order.can_confirm && (
                       <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setConfirming(order)}>
                         <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
@@ -217,6 +236,13 @@ export default function BuyerOrdersPage() {
       </div>
 
       <OpenDisputeDialog order={disputing} onClose={() => setDisputing(null)} />
+
+      <ReviewDialog
+        order={reviewing ? { id: reviewing.id, order_number: reviewing.order_number, title: reviewing.listing.title } : null}
+        existing={reviewing ? reviews.get(reviewing.id) ?? null : null}
+        onClose={() => setReviewing(null)}
+        onSaved={(r) => setReviews((prev) => new Map(prev).set(r.order_id, r))}
+      />
 
       <AlertDialog open={!!confirming} onOpenChange={(open) => !open && !busy && setConfirming(null)}>
         <AlertDialogContent className="border-cyber-border bg-cyber-card">

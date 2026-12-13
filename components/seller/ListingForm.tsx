@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -15,7 +15,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageUploadZone } from "@/components/seller/ImageUploadZone";
-import { MOCK_CATEGORIES, PLATFORM_LABELS, SITE_CONFIG } from "@/lib/constants";
+import { PLATFORM_LABELS, SITE_CONFIG } from "@/lib/constants";
+import { createClient } from "@/lib/supabase/client";
 import {
   createListingSchema,
   ALLOWED_PLATFORMS,
@@ -43,6 +44,18 @@ type ListingFormProps = {
 export function ListingForm({ initialData, isEditing = false }: ListingFormProps) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+
+  // Categories come from the database (Admin -> Categories).
+  useEffect(() => {
+    createClient()
+      .from("categories")
+      .select("slug, name")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true })
+      .then(({ data }) => setCategories(data ?? []));
+  }, []);
 
   const [title, setTitle] = useState(initialData?.title || "");
   const [description, setDescription] = useState(initialData?.description || "");
@@ -211,7 +224,7 @@ export function ListingForm({ initialData, isEditing = false }: ListingFormProps
                     <SelectValue placeholder="Choose a category" />
                   </SelectTrigger>
                   <SelectContent className="sd-light">
-                    {MOCK_CATEGORIES.map((cat) => (
+                    {categories.map((cat) => (
                       <SelectItem key={cat.slug} value={cat.slug}>
                         {cat.name}
                       </SelectItem>

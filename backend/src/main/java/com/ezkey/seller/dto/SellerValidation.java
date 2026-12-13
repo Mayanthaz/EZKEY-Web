@@ -20,7 +20,7 @@ public final class SellerValidation {
       "steam|epic|origin|uplay|gog|xbox|playstation|nintendo|battle_net|other";
   public static final String DELIVERY_TYPES = "instant|manual|service";
   public static final String LISTING_STATUSES = "draft|active|paused|sold_out|removed";
-  public static final String PAYOUT_METHODS = "stripe|paypal|bank_transfer";
+  public static final String PAYOUT_METHODS = "bank_transfer";
 
   /** The e-mail pattern zod uses for {@code z.string().email()}. */
   public static final String EMAIL =

@@ -25,6 +25,7 @@ public class AppProperties {
   private Cookies cookies = new Cookies();
   private Seller seller = new Seller();
   private PayHere payhere = new PayHere();
+  private Mail mail = new Mail();
 
   /** Port of {@code hasEnvVars} in {@code lib/utils.ts}. */
   public boolean hasEnvVars() {
@@ -94,6 +95,145 @@ public class AppProperties {
 
   public void setPayhere(PayHere payhere) {
     this.payhere = payhere;
+  }
+
+  public Mail getMail() {
+    return mail;
+  }
+
+  public void setMail(Mail mail) {
+    this.mail = mail;
+  }
+
+  /**
+   * Outgoing email (payment receipts) over SMTP, plus the business details printed on the
+   * invoice. With no {@code host} or {@code from}, nothing is sent and receipts wait unsent.
+   */
+  public static class Mail {
+    private String host = "";
+    private int port = 587;
+    private String username = "";
+    private String password = "";
+    /** "starttls" (port 587), "ssl" (port 465) or "none". */
+    private String security = "starttls";
+    private String from = "";
+    private String fromName = "EZKEY";
+    private String replyTo = "";
+    private String timeZone = "Asia/Colombo";
+    private String companyName = "EZKEY Marketplace";
+    private String companyAddress = "";
+    private String companyRegistrationNo = "";
+    /** Absolute logo URL for emails; blank means the public email-assets bucket in Supabase. */
+    private String logoUrl = "";
+
+    public boolean isConfigured() {
+      return notBlank(host) && notBlank(from);
+    }
+
+    public String getLogoUrl() {
+      return logoUrl == null ? "" : logoUrl.trim();
+    }
+
+    public void setLogoUrl(String logoUrl) {
+      this.logoUrl = logoUrl;
+    }
+
+    public String getHost() {
+      return host == null ? "" : host.trim();
+    }
+
+    public void setHost(String host) {
+      this.host = host;
+    }
+
+    public int getPort() {
+      return port;
+    }
+
+    public void setPort(int port) {
+      this.port = port;
+    }
+
+    public String getUsername() {
+      return username == null ? "" : username.trim();
+    }
+
+    public void setUsername(String username) {
+      this.username = username;
+    }
+
+    public String getPassword() {
+      return password == null ? "" : password;
+    }
+
+    public void setPassword(String password) {
+      this.password = password;
+    }
+
+    public String getSecurity() {
+      return security == null ? "starttls" : security.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public void setSecurity(String security) {
+      this.security = security;
+    }
+
+    public String getFrom() {
+      return from == null ? "" : from.trim();
+    }
+
+    public void setFrom(String from) {
+      this.from = from;
+    }
+
+    public String getFromName() {
+      return fromName == null || fromName.isBlank() ? "EZKEY" : fromName.trim();
+    }
+
+    public void setFromName(String fromName) {
+      this.fromName = fromName;
+    }
+
+    /** Where buyers' replies go; the sender address when not set. */
+    public String getReplyTo() {
+      return notBlank(replyTo) ? replyTo.trim() : getFrom();
+    }
+
+    public void setReplyTo(String replyTo) {
+      this.replyTo = replyTo;
+    }
+
+    public String getTimeZone() {
+      return notBlank(timeZone) ? timeZone.trim() : "Asia/Colombo";
+    }
+
+    public void setTimeZone(String timeZone) {
+      this.timeZone = timeZone;
+    }
+
+    public String getCompanyName() {
+      return notBlank(companyName) ? companyName.trim() : "EZKEY Marketplace";
+    }
+
+    public void setCompanyName(String companyName) {
+      this.companyName = companyName;
+    }
+
+    public String getCompanyAddress() {
+      return companyAddress == null ? "" : companyAddress.trim();
+    }
+
+    public void setCompanyAddress(String companyAddress) {
+      this.companyAddress = companyAddress;
+    }
+
+    public String getCompanyRegistrationNo() {
+      return companyRegistrationNo == null ? "" : companyRegistrationNo.trim();
+    }
+
+    public void setCompanyRegistrationNo(String companyRegistrationNo) {
+      this.companyRegistrationNo = companyRegistrationNo;
+    }
   }
 
   public static class Supabase {

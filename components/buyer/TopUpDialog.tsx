@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { CreditCard, Loader2, Wallet } from "lucide-react";
+import { Loader2, Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,133 +14,170 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatUsd, topUpBalance } from "@/lib/buyer";
-import { errorMessage } from "@/lib/disputes";
+import { backendFetch } from "@/lib/backend-fetch";
+import { formatUsd } from "@/lib/buyer";
 import { cn } from "@/lib/utils";
+import { BillingFields } from "@/components/checkout/BillingFields";
+import {
+  billingErrors,
+  isBillingComplete,
+  submitToPayHere,
+  useBilling,
+  type BillingErrors,
+  type PayHereForm,
+} from "@/components/checkout/payhere";
 
 const PRESETS = [10, 25, 50, 100];
+const AMOUNT = /^\d{1,3}(\.\d{1,2})?$/;
 
-/** Adds funds to the buyer's balance (simulated deposit until a gateway is connected). */
+/**
+ * Adds funds to the buyer's balance through PayHere. The browser is sent to PayHere's payment
+ * page; the balance is credited by the backend only after PayHere confirms the payment, and the
+ * buyer comes back to /payment/topup.
+ */
 export function TopUpDialog({
   open,
   onOpenChange,
   suggested,
-  onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Pre-filled amount, e.g. what is missing for a checkout. */
   suggested?: number;
-  onDone?: (balance: number) => void;
 }) {
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<"card" | "paypal">("card");
+  const [billing, setBilling, billingSaved] = useBilling();
+  const [errors, setErrors] = useState<BillingErrors & { amount?: string }>({});
   const [busy, setBusy] = useState(false);
 
   const shown = amount || (suggested ? Math.max(1, Math.ceil(suggested)).toString() : "");
   const value = Number(shown);
-  const valid = Number.isFinite(value) && value >= 1 && value <= 500;
+  const valid = AMOUNT.test(shown.trim()) && value >= 1 && value <= 500;
+  const billingComplete = isBillingComplete(billing);
 
-  const submit = async () => {
-    if (!valid) return;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid || busy) return;
     setBusy(true);
+    setErrors({});
     try {
-      const res = await topUpBalance(value, method);
-      toast.success(`${formatUsd(res.amount)} added`, {
-        description: `New balance ${formatUsd(res.balance)} · Ref ${res.reference}`,
+      const res = await backendFetch("/api/checkout/topup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: value, ...billing }),
       });
-      setAmount("");
-      onDone?.(Number(res.balance));
-      onOpenChange(false);
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not add funds."));
-    } finally {
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (body?.details) {
+          setErrors({
+            ...billingErrors(body.details),
+            amount: Array.isArray(body.details.amount) ? body.details.amount[0] : undefined,
+          });
+        }
+        toast.error(
+          res.status >= 500 && !body?.error
+            ? "The payment service is not reachable right now. Please try again shortly."
+            : body?.error || "Could not start the payment. Please try again.",
+        );
+        setBusy(false);
+        return;
+      }
+      submitToPayHere(body as PayHereForm);
+      // Keep the dialog busy while the browser leaves for PayHere.
+    } catch {
+      toast.error("Could not start the payment. Please try again.");
       setBusy(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-neon-green" /> Add funds
-          </DialogTitle>
-          <DialogDescription>
-            Your balance pays for orders. The money is held in escrow until you confirm delivery.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <form onSubmit={submit} noValidate>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-neon-green" /> Add funds
+            </DialogTitle>
+            <DialogDescription>
+              Pay securely with PayHere (card, bank or mobile wallet). The amount is added to your
+              balance as soon as PayHere confirms the payment.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="grid grid-cols-4 gap-2">
-            {PRESETS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setAmount(String(p))}
-                className={cn(
-                  "rounded-lg border py-2 text-sm font-medium transition-colors",
-                  Number(shown) === p
-                    ? "border-neon-green/60 bg-neon-green/10 text-neon-green"
-                    : "border-cyber-border hover:border-neon-green/30",
-                )}
-              >
-                ${p}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="topup-amount">Amount (USD)</Label>
-            <Input
-              id="topup-amount"
-              type="number"
-              min={1}
-              max={500}
-              step="0.01"
-              inputMode="decimal"
-              value={shown}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Between $1 and $500"
-            />
-            {shown && !valid && <p className="text-xs text-red-400">Enter an amount between $1 and $500.</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Pay with</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {(["card", "paypal"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMethod(m)}
-                  className={cn(
-                    "flex items-center justify-center gap-2 rounded-lg border py-2 text-sm transition-colors",
-                    method === m
-                      ? "border-neon-blue/60 bg-neon-blue/10 text-neon-blue"
-                      : "border-cyber-border hover:border-neon-blue/30",
-                  )}
-                >
-                  <CreditCard className="h-4 w-4" /> {m === "card" ? "Card" : "PayPal"}
-                </button>
-              ))}
+          <div className="space-y-5 py-4">
+            <div className="space-y-2">
+              <div className="grid grid-cols-4 gap-2">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setAmount(String(p))}
+                    className={cn(
+                      "rounded-lg border py-2 text-sm font-medium transition-colors",
+                      value === p
+                        ? "border-neon-green/60 bg-neon-green/10 text-neon-green"
+                        : "border-cyber-border hover:border-neon-green/30",
+                    )}
+                  >
+                    ${p}
+                  </button>
+                ))}
+              </div>
+              <Label htmlFor="topup-amount">Amount (USD)</Label>
+              <Input
+                id="topup-amount"
+                type="number"
+                min={1}
+                max={500}
+                step="0.01"
+                inputMode="decimal"
+                value={shown}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Between $1 and $500"
+                aria-invalid={(shown && !valid) || errors.amount ? true : undefined}
+              />
+              {shown && !valid ? (
+                <p className="text-xs text-red-400">Enter an amount between $1 and $500.</p>
+              ) : (
+                errors.amount && <p className="text-xs text-red-400">{errors.amount}</p>
+              )}
             </div>
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-medium">Billing details</p>
+                <p className="text-xs text-muted-foreground">
+                  {billingSaved
+                    ? "Saved from your last payment."
+                    : "Required by PayHere. Saved for next time; your receipt goes to your account e-mail."}
+                </p>
+              </div>
+              <BillingFields
+                billing={billing}
+                setBilling={setBilling}
+                errors={errors}
+                saved={billingSaved}
+                idPrefix="topup-"
+                compact
+              />
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Up to $500 per top-up and $1000 per 24 hours. You will be redirected to PayHere to
+              complete the payment.
+            </p>
           </div>
 
-          <p className="rounded-md border border-yellow-500/30 bg-yellow-500/5 p-2.5 text-xs text-yellow-200/90">
-            Demo mode: no payment gateway is connected yet, so no real charge is made. Limit $1000 per 24 hours.
-          </p>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={!valid || busy}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Add {valid ? formatUsd(value) : "funds"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!valid || !billingComplete || busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+              {busy ? "Redirecting to PayHere…" : `Pay ${valid ? formatUsd(value) : ""} with PayHere`}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

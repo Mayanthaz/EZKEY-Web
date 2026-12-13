@@ -157,7 +157,7 @@ export default function BuyerDashboard() {
         ))}
       </div>
 
-      <TopUpDialog open={topUpOpen} onOpenChange={setTopUpOpen} onDone={load} />
+      <TopUpDialog open={topUpOpen} onOpenChange={setTopUpOpen} />
 
       {/* Recent Purchases Table */}
       <div className="glass-card overflow-hidden">

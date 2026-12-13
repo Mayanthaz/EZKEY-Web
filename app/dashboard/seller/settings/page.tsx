@@ -5,13 +5,6 @@ import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/seller/dashboard-kit";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 import { sellerSettingsSchema } from "@/lib/validations/seller";
 
@@ -19,8 +12,6 @@ export default function SellerSettingsPage() {
   const [businessName, setBusinessName] = useState("");
   const [businessEmail, setBusinessEmail] = useState("");
   const [bio, setBio] = useState("");
-  const [payoutMethod, setPayoutMethod] = useState<"stripe" | "paypal" | "bank_transfer">("stripe");
-  const [paypalEmail, setPaypalEmail] = useState("");
   const [bankAccountInfo, setBankAccountInfo] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -38,8 +29,6 @@ export default function SellerSettingsPage() {
         setBusinessName(data.settings.business_name || "");
         setBusinessEmail(data.settings.business_email || "");
         setBio(data.settings.bio || "");
-        setPayoutMethod(data.settings.payout_method || "stripe");
-        setPaypalEmail(data.settings.paypal_email || "");
         setBankAccountInfo(data.settings.bank_account_info || "");
       }
     } catch {
@@ -56,8 +45,7 @@ export default function SellerSettingsPage() {
       business_name: businessName,
       business_email: businessEmail,
       bio,
-      payout_method: payoutMethod,
-      paypal_email: paypalEmail || undefined,
+      payout_method: "bank_transfer" as const,
       bank_account_info: bankAccountInfo || undefined,
     };
 
@@ -155,44 +143,20 @@ export default function SellerSettingsPage() {
           </div>
           <div className="sd-panel sd-light space-y-4 p-5">
             <div>
-              <label className="sd-field-label">Payout method</label>
-              <Select value={payoutMethod} onValueChange={(v) => setPayoutMethod(v as any)}>
-                <SelectTrigger className="sm:max-w-xs">
-                  <SelectValue placeholder="Choose a method" />
-                </SelectTrigger>
-                <SelectContent className="sd-light">
-                  <SelectItem value="stripe">Stripe</SelectItem>
-                  <SelectItem value="paypal">PayPal</SelectItem>
-                  <SelectItem value="bank_transfer">Local bank transfer</SelectItem>
-                </SelectContent>
-              </Select>
+              <label htmlFor="payout-method" className="sd-field-label">Payout method</label>
+              <Input id="payout-method" value="Local bank transfer" readOnly className="sm:max-w-xs" />
             </div>
 
-            {payoutMethod === "paypal" && (
-              <div>
-                <label htmlFor="paypal-email" className="sd-field-label">PayPal email</label>
-                <Input
-                  id="paypal-email"
-                  type="email"
-                  value={paypalEmail}
-                  onChange={(e) => setPaypalEmail(e.target.value)}
-                  placeholder="The email on your PayPal account"
-                />
-              </div>
-            )}
-
-            {payoutMethod === "bank_transfer" && (
-              <div>
-                <label htmlFor="bank-info" className="sd-field-label">Bank details</label>
-                <Input
-                  id="bank-info"
-                  type="text"
-                  value={bankAccountInfo}
-                  onChange={(e) => setBankAccountInfo(e.target.value)}
-                  placeholder="Account holder, IBAN or account number, SWIFT"
-                />
-              </div>
-            )}
+            <div>
+              <label htmlFor="bank-info" className="sd-field-label">Bank details</label>
+              <Input
+                id="bank-info"
+                type="text"
+                value={bankAccountInfo}
+                onChange={(e) => setBankAccountInfo(e.target.value)}
+                placeholder="Account holder, bank, branch, account number"
+              />
+            </div>
           </div>
         </section>
 

@@ -231,6 +231,12 @@ public class SellerDataClient {
     if (res.statusCode() >= 300) {
       log.warn("PostgREST {} {} -> {} {}", request.method(), request.uri().getPath(),
           res.statusCode(), res.body());
+      // Table guards (migration 021) raise PT4xx errors meant for the user, e.g. "paused by
+      // EZKEY staff"; keep those, hide everything else.
+      SellerException userFacing = userFacingError(res.body());
+      if (userFacing != null) {
+        throw userFacing;
+      }
       throw new SellerException(502, "DATABASE_ERROR", "Database request failed.");
     }
     return res;
