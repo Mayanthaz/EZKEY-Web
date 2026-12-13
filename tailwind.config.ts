@@ -61,12 +61,13 @@ export default {
           orange: "#f97316",
         },
         cyber: {
-          dark: "#040405",
-          darker: "#000000",
-          card: "#0c0c0f",
-          "card-hover": "#16161b",
-          border: "#1e1e24",
-          surface: "#09090b",
+          // Driven by CSS vars (globals.css) so `.ez-soft` can lighten a page.
+          dark: "rgb(var(--cyber-dark) / <alpha-value>)",
+          darker: "rgb(var(--cyber-darker) / <alpha-value>)",
+          card: "rgb(var(--cyber-card) / <alpha-value>)",
+          "card-hover": "rgb(var(--cyber-card-hover) / <alpha-value>)",
+          border: "rgb(var(--cyber-border) / <alpha-value>)",
+          surface: "rgb(var(--cyber-surface) / <alpha-value>)",
         },
       },
       borderRadius: {

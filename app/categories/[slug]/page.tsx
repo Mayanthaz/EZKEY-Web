@@ -40,7 +40,7 @@ export default async function CategoryPage({
 
   if (!category) {
     return (
-      <div className="pt-32 pb-20 bg-cyber-dark min-h-screen">
+      <div className="pt-32 pb-20 ez-soft bg-cyber-dark min-h-screen">
         <div className="section-container text-center">
           <h1 className="font-display text-2xl font-bold mb-3">Category Not Found</h1>
           <Link href="/categories" className="btn-neon text-sm">
@@ -52,7 +52,7 @@ export default async function CategoryPage({
   }
 
   return (
-    <div className="pt-24 pb-20 bg-cyber-dark min-h-screen">
+    <div className="pt-24 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-8">
