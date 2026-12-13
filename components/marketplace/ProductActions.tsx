@@ -87,9 +87,7 @@ export default function ProductActions({
       return;
     }
     if (!isPurchasable(listingId) || price === undefined) {
-      toast.info("This is a demo listing", {
-        description: "Demo products cannot be bought. Try a listing from a real seller.",
-      });
+      toast.info("This listing is not available to buy");
       return;
     }
     // Checkout runs on its own page (PayHere), which reserves stock and hands off to the gateway.
@@ -107,9 +105,7 @@ export default function ProductActions({
       return;
     }
     if (!isPurchasable(listingId)) {
-      toast.info("This is a demo listing", {
-        description: "Demo products cannot be added to the cart.",
-      });
+      toast.info("This listing cannot be added to the cart");
       return;
     }
     setAdding(true);

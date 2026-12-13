@@ -2,18 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, ChevronRight, Gamepad2, Zap, Star, BadgeCheck } from "lucide-react";
-import { MOCK_LISTINGS, MOCK_CATEGORIES, PLATFORM_LABELS } from "@/lib/constants";
+import { PLATFORM_LABELS } from "@/lib/constants";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
-import { getListings } from "@/lib/listings";
+import { getCategoryBySlug, getListings } from "@/lib/listings";
 import StoreLink from "@/components/marketplace/StoreLink";
 import { storeName } from "@/lib/store";
-
-export function generateStaticParams() {
-  return MOCK_CATEGORIES.map((category) => ({
-    slug: category.slug,
-  }));
-}
 
 export async function generateMetadata({
   params,
@@ -21,7 +15,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const category = MOCK_CATEGORIES.find((c) => c.slug === slug);
+  const category = await getCategoryBySlug(slug);
 
   if (!category) {
     return { title: "Category Not Found" };
@@ -29,7 +23,7 @@ export async function generateMetadata({
 
   return {
     title: category.name,
-    description: `Browse ${category.name.toLowerCase()} on EZKEY marketplace. ${category.description}`,
+    description: `Browse ${category.name.toLowerCase()} on EZKEY marketplace. ${category.description ?? ""}`,
   };
 }
 
@@ -45,12 +39,8 @@ export default function CategoryPage(props: Props) {
 
 async function CategoryContent({ params }: Props) {
   const { slug } = await params;
-  const category = MOCK_CATEGORIES.find((c) => c.slug === slug);
-  const realListings = category ? await getListings({ category: slug }) : [];
-  const listings = [
-    ...realListings,
-    ...MOCK_LISTINGS.filter((l) => l.category_slug === slug),
-  ];
+  const category = await getCategoryBySlug(slug);
+  const listings = category ? await getListings({ category: slug }) : [];
 
   if (!category) {
     return (

@@ -12,6 +12,7 @@ import {
   Gamepad2,
   LayoutDashboard,
   Loader2,
+  Receipt,
   LogOut,
   ScrollText,
   ShieldCheck,
@@ -44,6 +45,7 @@ const NAV: { href: string; label: string; icon: LucideIcon; only?: AdminArea }[]
   { href: "/admin/listings", label: "Listings", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Tags },
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/admin/payments", label: "Payments", icon: Receipt },
   { href: "/admin/admins", label: "Admins", icon: UserCog, only: "admins" },
   { href: "/admin/audit", label: "Audit Log", icon: ScrollText },
 ];

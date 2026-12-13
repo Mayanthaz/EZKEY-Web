@@ -206,21 +206,85 @@ export type ListingReview = {
 
 export async function getListingReviews(listingId: string): Promise<ListingReview[]> {
     const supabase = await createClient();
-    const { data, error } = await supabase
-        .from("reviews")
-        .select("id, rating, comment, created_at, reviewer:profiles!reviewer_id(username, display_name)")
-        .eq("listing_id", listingId)
-        .order("created_at", { ascending: false })
-        .limit(20);
-
-    if (error || !data) return [];
-
+    // listing_reviews (migration 019) joins the reviewer's name, which anonymous visitors cannot read directly.
+    const { data, error } = await supabase.rpc("listing_reviews", { p_listing_id: listingId });
+    if (error || !Array.isArray(data)) {
+        if (error) console.warn("listing_reviews failed:", error.message);
+        return [];
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return data.map((row: any) => ({
         id: row.id,
-        reviewer_name: row.reviewer?.display_name || row.reviewer?.username || "Buyer",
+        reviewer_name: row.reviewer_name || "Buyer",
         rating: Number(row.rating),
         comment: row.comment ?? null,
         created_at: row.created_at,
     }));
+}
+
+export type SellerReview = ListingReview & { listing_title: string | null; listing_slug: string | null };
+
+export async function getSellerReviews(sellerId: string): Promise<SellerReview[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("seller_reviews", { p_seller_id: sellerId, p_limit: 20 });
+    if (error || !Array.isArray(data)) return [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return data.map((row: any) => ({
+        id: row.id,
+        reviewer_name: row.reviewer_name || "Buyer",
+        rating: Number(row.rating),
+        comment: row.comment ?? null,
+        created_at: row.created_at,
+        listing_title: row.listing_title ?? null,
+        listing_slug: row.listing_slug ?? null,
+    }));
+}
+
+export type Category = {
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    listing_count: number;
+};
+
+/** Active categories from the database, with how many active listings each has. */
+export async function getCategories(): Promise<Category[]> {
+    const supabase = await createClient();
+    const [{ data, error }, { data: counts }] = await Promise.all([
+        supabase
+            .from("categories")
+            .select("id, name, slug, description, sort_order")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true })
+            .order("name", { ascending: true }),
+        supabase.from("listings").select("category_id").eq("status", "active").limit(5000),
+    ]);
+    if (error || !data) {
+        if (error) console.error("getCategories failed:", error.message);
+        return [];
+    }
+    const perCategory = new Map<string, number>();
+    for (const row of counts ?? []) {
+        perCategory.set(row.category_id, (perCategory.get(row.category_id) ?? 0) + 1);
+    }
+    return data.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: c.description ?? null,
+        listing_count: perCategory.get(c.id) ?? 0,
+    }));
+}
+
+export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+    const all = await getCategories();
+    return all.find((c) => c.slug === slug) ?? null;
+}
+
+/** Featured listings for the homepage, falling back to the best sellers. */
+export async function getFeaturedListings(limit = 8): Promise<MarketListing[]> {
+    const all = await getListings({ limit: 60 });
+    const featured = all.filter((l) => l.featured);
+    return (featured.length > 0 ? featured : all).slice(0, limit);
 }
