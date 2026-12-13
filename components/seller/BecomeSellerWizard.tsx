@@ -73,7 +73,7 @@ const STEPS = [
 ];
 
 const PAYOUT_LABELS: Record<string, string> = {
-  bank_transfer: "Bank wire / ACH",
+  bank_transfer: "Local bank transfer",
   paypal: "PayPal",
   stripe: "Stripe Connect",
 };
@@ -659,7 +659,7 @@ export function BecomeSellerWizard() {
                     <SelectValue placeholder="Select payout method" />
                   </SelectTrigger>
                   <SelectContent className="form-surface-light">
-                    <SelectItem value="bank_transfer">Bank wire / ACH</SelectItem>
+                    <SelectItem value="bank_transfer">Local bank transfer</SelectItem>
                     <SelectItem value="paypal">PayPal</SelectItem>
                     <SelectItem value="stripe">Stripe Connect</SelectItem>
                   </SelectContent>

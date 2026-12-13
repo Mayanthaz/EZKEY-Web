@@ -149,7 +149,7 @@ export function RequestPayoutDialog({
               <SelectContent className="sd-light">
                 <SelectItem value="stripe">Stripe</SelectItem>
                 <SelectItem value="paypal">PayPal</SelectItem>
-                <SelectItem value="bank_transfer">Bank transfer</SelectItem>
+                <SelectItem value="bank_transfer">Local bank transfer</SelectItem>
               </SelectContent>
             </Select>
           </div>
