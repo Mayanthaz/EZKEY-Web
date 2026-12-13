@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { MOCK_CATEGORIES } from "@/lib/constants";
+import { getCategories } from "@/lib/listings";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
 
 export const metadata: Metadata = {
@@ -11,6 +12,15 @@ export const metadata: Metadata = {
 };
 
 export default function CategoriesPage() {
+  return (
+    <Suspense fallback={<div className="pt-24 min-h-screen bg-cyber-dark" />}>
+      <CategoriesContent />
+    </Suspense>
+  );
+}
+
+async function CategoriesContent() {
+  const categories = await getCategories();
   return (
     <div className="pt-24 pb-20 ez-soft bg-cyber-dark min-h-screen">
       <div className="section-container">
@@ -24,7 +34,10 @@ export default function CategoriesPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {MOCK_CATEGORIES.map((cat) => (
+          {categories.length === 0 && (
+            <p className="col-span-full py-12 text-center text-sm text-muted-foreground">No categories yet.</p>
+          )}
+          {categories.map((cat) => (
             <Link
               key={cat.slug}
               href={`/categories/${cat.slug}`}
@@ -42,7 +55,10 @@ export default function CategoriesPage() {
               <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
                 {cat.description}
               </p>
-              <div className="flex items-center justify-end pt-4 border-t border-cyber-border">
+              <div className="flex items-center justify-between pt-4 border-t border-cyber-border">
+                <span className="text-xs text-muted-foreground">
+                  {cat.listing_count} {cat.listing_count === 1 ? "listing" : "listings"}
+                </span>
                 <span className="text-xs text-neon-purple font-medium group-hover:text-neon-blue transition-colors">
                   Browse →
                 </span>

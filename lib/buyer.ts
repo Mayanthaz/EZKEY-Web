@@ -62,7 +62,7 @@ export const placeOrder = (listingId: string, quantity: number) =>
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Demo listings from lib/constants use ids like "demo-…" and cannot be bought. */
+/** Only database listings (UUID ids) can be bought or added to the cart. */
 export const isPurchasable = (listingId?: string) => !!listingId && UUID_RE.test(listingId);
 
 export const formatUsd = (n: number | string | null | undefined) =>
