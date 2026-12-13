@@ -1,6 +1,7 @@
 package com.ezkey.payment;
 
 import com.ezkey.delivery.InstantDeliveryService;
+import com.ezkey.receipt.PaymentReceiptService;
 import com.ezkey.seller.data.Rows;
 import com.ezkey.seller.data.SellerDataClient;
 import com.ezkey.seller.error.SellerException;
@@ -33,12 +34,15 @@ public class PaymentSettlementService {
   private final SellerDataClient data;
   private final PayHereApiClient payhereApi;
   private final InstantDeliveryService delivery;
+  private final PaymentReceiptService receipts;
 
   public PaymentSettlementService(
-      SellerDataClient data, PayHereApiClient payhereApi, InstantDeliveryService delivery) {
+      SellerDataClient data, PayHereApiClient payhereApi, InstantDeliveryService delivery,
+      PaymentReceiptService receipts) {
     this.data = data;
     this.payhereApi = payhereApi;
     this.delivery = delivery;
+    this.receipts = receipts;
   }
 
   public boolean isApiEnabled() {
@@ -122,6 +126,9 @@ public class PaymentSettlementService {
     // delivery that cannot happen yet is retried by InstantDeliveryJob.
     if (outcome != PaidOutcome.NEEDS_REVIEW) {
       delivery.deliver(orderId);
+      // Email the buyer their receipt (in the background, exactly once per payment). After
+      // delivery, so it can say whether the key is already in their vault.
+      receipts.sendSoon(paymentRowId);
     }
     return outcome;
   }

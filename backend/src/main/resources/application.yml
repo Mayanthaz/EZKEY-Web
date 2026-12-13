@@ -63,6 +63,20 @@ ezkey:
     order-expiry-minutes: ${PAYHERE_ORDER_EXPIRY_MINUTES:30}
     # A buyer may have at most this many unpaid orders at once.
     max-pending-orders-per-buyer: ${PAYHERE_MAX_PENDING_ORDERS:3}
+  # Payment receipt emails (SMTP). Nothing is sent until SMTP_HOST and MAIL_FROM are set.
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    security: ${SMTP_SECURITY:starttls}
+    from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:EZKEY}
+    reply-to: ${MAIL_REPLY_TO:}
+    time-zone: ${MAIL_TIME_ZONE:Asia/Colombo}
+    company-name: ${COMPANY_NAME:EZKEY Marketplace}
+    company-address: ${COMPANY_ADDRESS:}
+    company-registration-no: ${COMPANY_REGISTRATION_NO:}
 
 logging:
   level:
