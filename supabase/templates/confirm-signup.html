@@ -4,7 +4,8 @@
   this file: paste it into the dashboard after changing it.
   Suggested subject: Your EZKEY verification code: {{ .Token }}
   Variables: {{ .Token }} 6-digit code, {{ .TokenHash }} for the direct link, {{ .SiteURL }},
-  {{ .Email }}. The logo is public/images/email/ezkey-logo.png on the site.
+  {{ .Email }}. The logo is served from the public Supabase Storage bucket "email-assets"
+  (a copy of public/images/email/ezkey-logo.png) so inboxes can load it before the site is live.
   Tables and inline styles only: email apps ignore flexbox, grid and <style> rules.
 -->
 <!DOCTYPE html>
@@ -26,7 +27,7 @@
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td valign="middle">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td valign="middle" style="padding-right:10px;"><img src="{{ .SiteURL }}/images/email/ezkey-logo.png" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;"></td>
+          <td valign="middle" style="padding-right:10px;"><img src="https://pztqguvamwasenwrsoqu.supabase.co/storage/v1/object/public/email-assets/ezkey-logo.png" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;"></td>
           <td valign="middle" style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#A78BFA;">EZKEY</td>
         </tr></table>
       </td>

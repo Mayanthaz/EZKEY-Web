@@ -19,7 +19,7 @@ public final class ReceiptEmailTemplate {
   /** Site links and the business details printed under "Issued by". */
   public record Branding(
       String siteUrl, String companyName, String companyAddress, String registrationNo,
-      ZoneId zone) {}
+      ZoneId zone, String logoUrl) {}
 
   private static final String ACCENT = "#6D28D9";
   /** The navbar's gamepad mark as a PNG (email apps do not show SVG), served from public/. */
@@ -73,7 +73,7 @@ public final class ReceiptEmailTemplate {
     h.append("<tr><td style=\"background:#0E0B1A;padding:22px 32px;border-radius:16px 16px 0 0;\">")
         .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>")
         .append("<td valign=\"middle\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>")
-        .append("<td valign=\"middle\" style=\"padding-right:10px;\"><img src=\"").append(esc(site + LOGO_PATH))
+        .append("<td valign=\"middle\" style=\"padding-right:10px;\"><img src=\"").append(esc(logoUrl(b, site)))
         .append("\" width=\"32\" height=\"32\" alt=\"\" style=\"display:block;width:32px;height:32px;border:0;\"></td>")
         .append("<td valign=\"middle\" style=\"font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#A78BFA;\">")
         .append("EZKEY</td></tr></table></td>")
@@ -291,6 +291,12 @@ public final class ReceiptEmailTemplate {
     String initial = platformLabel(r.platform()).substring(0, 1);
     return "<div style=\"width:88px;height:88px;line-height:88px;border-radius:10px;background:#EDE9FE;"
         + "color:#5B21B6;font-size:32px;font-weight:800;text-align:center;\">" + esc(initial) + "</div>";
+  }
+
+  /** The configured absolute logo URL, or the copy under the site's public/ folder. */
+  static String logoUrl(Branding b, String site) {
+    String configured = b.logoUrl() == null ? "" : b.logoUrl().trim();
+    return configured.isEmpty() ? site + LOGO_PATH : configured;
   }
 
   static String absoluteUrl(String value, String site) {

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.ezkey.config.AppProperties;
 import com.ezkey.seller.data.SellerDataClient;
+import com.ezkey.seller.security.SellerRateLimiter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -33,16 +34,20 @@ class PayHereNotifyServiceTest {
   private PaymentSettlementService settlement;
   private PayHereApiClient api;
   private PayHereNotifyService service;
+  private AppProperties props;
+  private WalletTopUpService topUps;
 
   @BeforeEach
   void setUp() throws Exception {
-    AppProperties props = new AppProperties();
+    props = new AppProperties();
     props.getPayhere().setMerchantId(MERCHANT);
     props.getPayhere().setMerchantSecret(SECRET);
     data = mock(SellerDataClient.class);
     settlement = mock(PaymentSettlementService.class);
     api = mock(PayHereApiClient.class);
-    service = new PayHereNotifyService(props, data, settlement, api);
+    topUps = new WalletTopUpService(
+        props, data, mock(SellerRateLimiter.class), api, mock(CheckoutService.class));
+    service = new PayHereNotifyService(props, data, settlement, api, topUps);
 
     when(settlement.order(ORDER)).thenReturn(json(
         "{\"id\":\"" + ORDER + "\",\"status\":\"pending\",\"total_price\":25.5}"));
@@ -62,16 +67,21 @@ class PayHereNotifyServiceTest {
 
   /** A notification signed the way PayHere signs it. */
   private static Map<String, String> notification(String amount, String currency, String status) {
+    return notification(ORDER, amount, currency, status);
+  }
+
+  private static Map<String, String> notification(
+      String orderId, String amount, String currency, String status) {
     Map<String, String> p = new HashMap<>();
     p.put("merchant_id", MERCHANT);
-    p.put("order_id", ORDER);
+    p.put("order_id", orderId);
     p.put("payment_id", "320025071278");
     p.put("payhere_amount", amount);
     p.put("payhere_currency", currency);
     p.put("status_code", status);
     p.put("method", "VISA");
     p.put("md5sig", PayHereSigner.notificationSignature(
-        MERCHANT, ORDER, amount, currency, status, SECRET));
+        MERCHANT, orderId, amount, currency, status, SECRET));
     return p;
   }
 
@@ -182,8 +192,74 @@ class PayHereNotifyServiceTest {
   @Test
   void notConfiguredRefusesEverything() {
     AppProperties empty = new AppProperties();
-    PayHereNotifyService unconfigured = new PayHereNotifyService(empty, data, settlement, api);
+    PayHereNotifyService unconfigured = new PayHereNotifyService(empty, data, settlement, api, topUps);
     assertThat(unconfigured.handle(notification("25.50", "USD", "2"), "1.2.3.4"))
         .isEqualTo(PayHereNotifyService.Result.NOT_CONFIGURED);
+  }
+
+  // ------------------------------------------------------------------ wallet top-ups
+
+  private static final String TOP_UP = "44444444-4444-4444-4444-444444444444";
+  private static final String TOP_UP_ORDER = WalletTopUpService.ORDER_PREFIX + TOP_UP;
+
+  private void pendingTopUp(String status) throws Exception {
+    when(data.firstRow(eq("wallet_top_ups"), contains("id=eq." + TOP_UP))).thenReturn(json(
+        "{\"id\":\"" + TOP_UP + "\",\"user_id\":\"55555555-5555-5555-5555-555555555555\","
+            + "\"reference\":\"TOP-ABC\",\"amount\":50.00,\"currency\":\"USD\","
+            + "\"status\":\"" + status + "\"}"));
+    when(data.rpcAsService(eq("credit_wallet_top_up"), any()))
+        .thenReturn(json("{\"outcome\":\"credited\",\"balance\":360}"));
+  }
+
+  @Test
+  void paidTopUpIsCreditedNotTreatedAsAnOrder() throws Exception {
+    pendingTopUp("pending");
+    assertThat(service.handle(notification(TOP_UP_ORDER, "50.00", "USD", "2"), "1.2.3.4"))
+        .isEqualTo(PayHereNotifyService.Result.OK);
+    verify(data).rpcAsService(eq("credit_wallet_top_up"), any());
+    verify(settlement, never()).order(anyString());
+    verify(settlement, never()).markPaid(any(), any(), anyString(), any(), any());
+  }
+
+  @Test
+  void underpaidTopUpIsFlaggedNotCredited() throws Exception {
+    pendingTopUp("pending");
+    service.handle(notification(TOP_UP_ORDER, "5.00", "USD", "2"), "1.2.3.4");
+    verify(data, never()).rpcAsService(eq("credit_wallet_top_up"), any());
+    verify(data).patch(eq("wallet_top_ups"), contains(TOP_UP), anyMap());
+  }
+
+  @Test
+  void forgedTopUpIsRejected() throws Exception {
+    pendingTopUp("pending");
+    Map<String, String> p = notification(TOP_UP_ORDER, "50.00", "USD", "2");
+    p.put("md5sig", PayHereSigner.notificationSignature(
+        MERCHANT, TOP_UP_ORDER, "50.00", "USD", "2", "guess"));
+    assertThat(service.handle(p, "6.6.6.6")).isEqualTo(PayHereNotifyService.Result.BAD_REQUEST);
+    verify(data, never()).rpcAsService(eq("credit_wallet_top_up"), any());
+  }
+
+  @Test
+  void duplicateTopUpNotificationDoesNotCreditTwice() throws Exception {
+    pendingTopUp("succeeded");
+    service.handle(notification(TOP_UP_ORDER, "50.00", "USD", "2"), "1.2.3.4");
+    verify(data, never()).rpcAsService(eq("credit_wallet_top_up"), any());
+  }
+
+  @Test
+  void cancelledTopUpOnlyClosesAPendingRow() throws Exception {
+    pendingTopUp("pending");
+    service.handle(notification(TOP_UP_ORDER, "50.00", "USD", "-1"), "1.2.3.4");
+    verify(data).patch(eq("wallet_top_ups"), contains("status=eq.pending"), anyMap());
+    verify(data, never()).rpcAsService(eq("credit_wallet_top_up"), any());
+  }
+
+  @Test
+  void topUpNotConfirmedByRetrievalApiIsNotCredited() throws Exception {
+    pendingTopUp("pending");
+    when(api.isEnabled()).thenReturn(true);
+    when(api.findPayments(TOP_UP_ORDER)).thenReturn(new PayHereApiClient.Lookup(true, List.of()));
+    service.handle(notification(TOP_UP_ORDER, "50.00", "USD", "2"), "1.2.3.4");
+    verify(data, never()).rpcAsService(eq("credit_wallet_top_up"), any());
   }
 }
