@@ -27,7 +27,18 @@ export const STATUS_LABEL: Record<DisputeStatus, string> = {
   closed: "Closed",
 };
 
-export const statusLabel = (s: string) => STATUS_LABEL[s as DisputeStatus] ?? s;
+/**
+ * Badge text. An open dispute waits for the seller only until they reply; after that an admin
+ * reviews it. Pass `respondedAt` when known (null = no reply yet); without it an open dispute
+ * shows a neutral "Open".
+ */
+export const statusLabel = (s: string, respondedAt?: string | null) => {
+  if (s === "open") {
+    if (respondedAt === undefined) return "Open";
+    if (respondedAt) return "Admin reviewing";
+  }
+  return STATUS_LABEL[s as DisputeStatus] ?? s;
+};
 export const isActiveDispute = (s: string) => s === "open" || s === "under_review";
 
 export type BuyerOrderRow = {

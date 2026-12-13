@@ -74,7 +74,7 @@ export function DisputeList({ role }: { role: "buyer" | "seller" }) {
                   <span className="text-xs font-medium text-amber-400">Reply needed · {timeLeft(d.response_due_at)}</span>
                 )}
                 <Badge variant={statusVariant(d.status)} className="text-[10px]">
-                  {statusLabel(d.status)}
+                  {statusLabel(d.status, d.responded_at)}
                 </Badge>
               </div>
             </Link>

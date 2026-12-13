@@ -128,7 +128,7 @@ export function DisputeView({ id, backHref }: { id: string; backHref: string }) 
           </p>
         </div>
         <Badge variant={statusVariant(dispute.status)} className="w-fit text-xs">
-          {statusLabel(dispute.status)}
+          {statusLabel(dispute.status, dispute.responded_at)}
         </Badge>
       </div>
 
