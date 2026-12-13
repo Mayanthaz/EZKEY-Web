@@ -1,6 +1,6 @@
 -- ============================================================
 -- EZKEY Digital Marketplace
--- Migration 013: let place_order accept 'payhere'
+-- Migration 014: let place_order accept 'payhere'
 --
 -- The live place_order differs from 003_rpc_functions.sql (it was changed in the
 -- dashboard). Its allowed-method check is:

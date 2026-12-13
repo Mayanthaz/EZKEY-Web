@@ -2,7 +2,7 @@ BEGIN;
 
 -- ============================================================
 -- EZKEY Digital Marketplace
--- Migration 014: instant delivery from the seller's key vault
+-- Migration 015: instant delivery from the seller's key vault
 --
 -- After PayHere confirms a payment, the backend delivers an "instant" listing's
 -- keys / account details straight from the seller's encrypted vault:
