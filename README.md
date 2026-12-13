@@ -1,3 +1,5 @@
+<img width="1280" height="720" alt="WIN_20261203_11_31_33_Pro" src="https://github.com/user-attachments/assets/7dd9792f-4175-4f32-ad95-8eebab25315f" />
+
 # EZKEY — Digital Game Key Marketplace
 
 EZKEY is a full-stack digital game key marketplace featuring escrow-protected orders, encrypted key delivery, live buyer–seller chat, an AI support chatbot, Didit-powered seller KYC verification, and a dedicated admin moderation panel.

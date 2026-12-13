@@ -9,6 +9,8 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { CheckoutDialog } from "@/components/buyer/CheckoutDialog";
 import { isPurchasable } from "@/lib/buyer";
+import { addToCart } from "@/lib/cart";
+import { errorMessage } from "@/lib/disputes";
 
 interface ProductActionsProps {
   listingSlug: string;
@@ -31,6 +33,7 @@ export default function ProductActions({
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const router = useRouter();
 
   const supabase = useMemo(() => (hasEnvVars ? createClient() : null), []);
@@ -68,7 +71,15 @@ export default function ProductActions({
     );
   };
 
-  const handleBuyNow = () => {
+  // The session may still be loading on the first click; check it before sending to login.
+  const currentUser = async (): Promise<SupabaseUser | null> => {
+    if (user || !isLoading || !supabase) return user;
+    const { data } = await supabase.auth.getUser();
+    return data.user;
+  };
+
+  const handleBuyNow = async () => {
+    const user = await currentUser();
     if (!user) {
       redirectToLogin("complete a purchase");
       return;
@@ -86,14 +97,38 @@ export default function ProductActions({
     setCheckoutOpen(true);
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
+    const user = await currentUser();
     if (!user) {
       redirectToLogin("add items to your cart");
       return;
     }
-    toast.success("Added to cart!", {
-      description: "Item saved to your shopping cart.",
-    });
+    if (sellerId && sellerId === user.id) {
+      toast.info("You cannot add your own listing to the cart");
+      return;
+    }
+    if (!isPurchasable(listingId)) {
+      toast.info("This is a demo listing", {
+        description: "Demo products cannot be added to the cart.",
+      });
+      return;
+    }
+    setAdding(true);
+    try {
+      const res = await addToCart(listingId!);
+      toast.success(res.is_new ? "Added to cart!" : "Cart updated", {
+        description: res.is_new
+          ? stockCount <= 0
+            ? "Saved to your cart. You can buy it once it is back in stock."
+            : "Item saved to your shopping cart."
+          : `You now have ${res.quantity} in your cart.`,
+        action: { label: "View cart", onClick: () => router.push("/cart") },
+      });
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not add to cart."));
+    } finally {
+      setAdding(false);
+    }
   };
 
   const handleWishlist = () => {
@@ -151,8 +186,12 @@ export default function ProductActions({
       <div className="flex flex-col sm:flex-row gap-2.5">
         <button
           type="button"
-          className="btn-neon flex-1 text-base !py-3.5 group shadow-lg shadow-neon-purple/20"
-          disabled={stockCount <= 0}
+          className={
+            stockCount <= 0 && user
+              ? "flex-1 text-base py-3.5 rounded-xl font-semibold bg-white/5 border border-white/10 text-white/35 cursor-not-allowed"
+              : "btn-neon flex-1 text-base !py-3.5 group shadow-lg shadow-neon-purple/20"
+          }
+          disabled={stockCount <= 0 && !!user}
           onClick={handleBuyNow}
         >
           <span className="relative z-10 flex items-center justify-center gap-2">
@@ -173,7 +212,7 @@ export default function ProductActions({
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={stockCount <= 0}
+          disabled={adding}
           className="px-5 py-3.5 rounded-xl border border-neon-blue/40 bg-neon-blue/10 hover:bg-neon-blue/20 text-neon-blue font-semibold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />

@@ -120,7 +120,7 @@ export type DisputeDetail = {
 export function errorMessage(e: unknown, fallback = "Something went wrong. Please try again.") {
   if (e && typeof e === "object" && "message" in e && typeof (e as { message: unknown }).message === "string") {
     const err = e as { message: string; code?: string };
-    if (err.code === "PGRST202") return "Disputes are not available yet. Please try again later.";
+    if (err.code === "PGRST202") return "This feature is not available yet. Please try again later.";
     return err.message || fallback;
   }
   return fallback;

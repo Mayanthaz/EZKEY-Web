@@ -23,6 +23,7 @@ import { NAV_LINKS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { hasEnvVars } from "@/lib/utils";
 import { useSellerAccess } from "@/lib/use-seller-access";
+import { useCartCount } from "@/lib/cart";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -62,8 +63,8 @@ export default function Navbar() {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const router = useRouter();
   const isSeller = useSellerAccess();
-  // Cart is not wired up yet; the badge only shows once this is above 0.
-  const cartCount = 0;
+  const storedCartCount = useCartCount();
+  const cartCount = user ? storedCartCount : 0;
   // Approved sellers see a link to their dashboard instead of "Become a Seller".
   const navLinks = NAV_LINKS.map((link) =>
     isSeller && link.href === "/become-a-seller"
@@ -116,8 +117,7 @@ export default function Navbar() {
       router.push(`/auth/login?redirectedFrom=${encodeURIComponent(currentPath)}`);
       return;
     }
-    // Navigate to cart/orders page for logged-in users
-    router.push("/dashboard/buyer/orders");
+    router.push("/cart");
   };
 
   return (
