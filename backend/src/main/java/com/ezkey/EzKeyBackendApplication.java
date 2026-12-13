@@ -2,6 +2,7 @@ package com.ezkey;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * EZKEY backend.
@@ -22,6 +23,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * server instead of the Next.js route handlers.
  */
 @SpringBootApplication
+@EnableScheduling // UnpaidOrderExpiryJob
 public class EzKeyBackendApplication {
 
   public static void main(String[] args) {

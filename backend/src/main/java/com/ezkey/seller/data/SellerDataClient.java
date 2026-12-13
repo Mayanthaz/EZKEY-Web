@@ -147,6 +147,33 @@ public class SellerDataClient {
     return parse(res.body());
   }
 
+  /**
+   * Calls a database function with the service-role key, for functions only the backend may run
+   * (for example {@code confirm_payment}). A database exception raised by the function becomes a
+   * 409 {@code RPC_REJECTED}, so callers can tell "already processed" apart from an outage (502).
+   */
+  public JsonNode rpcAsService(String function, Object args) {
+    if (!FUNCTION_NAME.matcher(function).matches()) {
+      throw new IllegalArgumentException("Invalid function name");
+    }
+    HttpRequest request =
+        serviceRequest("rpc/" + function)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(toJson(args)))
+            .build();
+    HttpResponse<String> res = sendRaw(request);
+    if (res.statusCode() >= 500 || res.statusCode() == 401 || res.statusCode() == 403
+        || res.statusCode() == 404) {
+      log.warn("Service RPC {} -> {} {}", function, res.statusCode(), res.body());
+      throw new SellerException(502, "DATABASE_ERROR", "Database request failed.");
+    }
+    if (res.statusCode() >= 300) {
+      log.info("Service RPC {} rejected -> {} {}", function, res.statusCode(), res.body());
+      throw new SellerException(409, "RPC_REJECTED", "The request could not be completed.");
+    }
+    return parse(res.body());
+  }
+
   // ------------------------------------------------------------------ internals
 
   private HttpRequest.Builder serviceRequest(String pathAndQuery) {

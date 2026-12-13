@@ -14,8 +14,8 @@ import {
   CheckCircle,
   AlertTriangle,
 } from "lucide-react";
-import { MOCK_LISTINGS, PLATFORM_LABELS } from "@/lib/constants";
-import { getListingBySlug, getListingReviews } from "@/lib/listings";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { getListingBySlug, getListings, getListingReviews } from "@/lib/listings";
 import { timeAgo } from "@/lib/utils";
 import ProductActions from "@/components/marketplace/ProductActions";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
@@ -27,7 +27,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const listing = MOCK_LISTINGS.find((l) => l.slug === slug);
+  const listing = await getListingBySlug(slug);
 
   if (!listing) {
     return { title: "Listing Not Found" };
@@ -49,8 +49,7 @@ async function ListingContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const listing =
-    (await getListingBySlug(slug)) ?? MOCK_LISTINGS.find((l) => l.slug === slug);
+  const listing = await getListingBySlug(slug);
 
   if (!listing) {
     return (
@@ -71,9 +70,11 @@ async function ListingContent({
     );
   }
 
-  const relatedListings = MOCK_LISTINGS.filter(
-    (l) => l.category_slug === listing.category_slug && l.id !== listing.id
-  ).slice(0, 4);
+  const relatedListings = (
+    await getListings({ category: listing.category_slug, limit: 5 })
+  )
+    .filter((l) => l.id !== listing.id)
+    .slice(0, 4);
 
   const isDbListing = "seller_id" in listing && typeof listing.seller_id === "string";
   const reviews = isDbListing ? await getListingReviews(listing.id) : [];
