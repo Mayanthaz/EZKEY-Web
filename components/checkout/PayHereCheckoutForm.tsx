@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Lock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { backendFetch } from "@/lib/backend-fetch";
-import { createClient } from "@/lib/supabase/client";
-
-// The backend decides where the form goes; refuse anything that is not PayHere.
-const PAYHERE_ORIGINS = ["https://sandbox.payhere.lk", "https://www.payhere.lk"];
+import {
+  BILLING_FIELDS,
+  billingErrors,
+  submitToPayHere,
+  useBilling,
+  type BillingErrors,
+  type PayHereForm,
+} from "@/components/checkout/payhere";
 
 type Props = {
   listingId: string;
@@ -18,82 +22,12 @@ type Props = {
   stockCount: number;
 };
 
-type Billing = {
-  first_name: string;
-  last_name: string;
-  phone: string;
-  address: string;
-  city: string;
-  country: string;
-};
-
-type CheckoutResponse = {
-  order_id: string;
-  action: string;
-  fields: Record<string, string>;
-};
-
-const FIELDS: { key: keyof Billing; label: string; autoComplete: string; half?: boolean }[] = [
-  { key: "first_name", label: "First name", autoComplete: "given-name", half: true },
-  { key: "last_name", label: "Last name", autoComplete: "family-name", half: true },
-  { key: "phone", label: "Mobile number", autoComplete: "tel" },
-  { key: "address", label: "Address", autoComplete: "street-address" },
-  { key: "city", label: "City", autoComplete: "address-level2", half: true },
-  { key: "country", label: "Country", autoComplete: "country-name", half: true },
-];
-
-/** Posts the signed PayHere form as a top-level navigation. */
-function submitToPayHere({ action, fields }: CheckoutResponse) {
-  const url = new URL(action);
-  if (!PAYHERE_ORIGINS.includes(url.origin)) {
-    throw new Error("Unexpected payment address");
-  }
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = url.toString();
-  for (const [name, value] of Object.entries(fields)) {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = name;
-    input.value = value;
-    form.appendChild(input);
-  }
-  document.body.appendChild(form);
-  form.submit();
-}
-
 export default function PayHereCheckoutForm({ listingId, unitPrice, currency, stockCount }: Props) {
   const maxQty = Math.max(1, Math.min(10, stockCount));
   const [quantity, setQuantity] = useState(1);
-  const [billing, setBilling] = useState<Billing>({
-    first_name: "",
-    last_name: "",
-    phone: "",
-    address: "",
-    city: "",
-    country: "Sri Lanka",
-  });
-  const [errors, setErrors] = useState<Partial<Record<keyof Billing, string>>>({});
+  const [billing, setBilling] = useBilling();
+  const [errors, setErrors] = useState<BillingErrors>({});
   const [submitting, setSubmitting] = useState(false);
-
-  // Pre-fill the name from the account, once.
-  useEffect(() => {
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => {
-        const meta = data.user?.user_metadata ?? {};
-        const full: string = meta.full_name || meta.display_name || "";
-        const [first, ...rest] = full.trim().split(/\s+/);
-        if (first) {
-          setBilling((b) => ({
-            ...b,
-            first_name: b.first_name || first,
-            last_name: b.last_name || rest.join(" "),
-          }));
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   const total = unitPrice * quantity;
 
@@ -110,18 +44,12 @@ export default function PayHereCheckoutForm({ listingId, unitPrice, currency, st
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (body?.details) {
-          const next: Partial<Record<keyof Billing, string>> = {};
-          for (const [k, v] of Object.entries(body.details as Record<string, string[]>)) {
-            next[k as keyof Billing] = v?.[0];
-          }
-          setErrors(next);
-        }
+        if (body?.details) setErrors(billingErrors(body.details));
         toast.error(body?.error || "Could not start the payment. Please try again.");
         setSubmitting(false);
         return;
       }
-      submitToPayHere(body as CheckoutResponse);
+      submitToPayHere(body as PayHereForm);
       // Keep the button disabled while the browser leaves for PayHere.
     } catch {
       toast.error("Could not start the payment. Please try again.");
@@ -139,7 +67,7 @@ export default function PayHereCheckoutForm({ listingId, unitPrice, currency, st
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        {FIELDS.map((f) => (
+        {BILLING_FIELDS.map((f) => (
           <div key={f.key} className={f.half ? "col-span-2 sm:col-span-1" : "col-span-2"}>
             <Label htmlFor={f.key}>{f.label}</Label>
             <Input

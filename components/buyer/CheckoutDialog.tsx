@@ -150,7 +150,6 @@ export function CheckoutDialog({
         open={topUpOpen}
         onOpenChange={setTopUpOpen}
         suggested={short}
-        onDone={(b) => setBalance(b)}
       />
     </>
   );

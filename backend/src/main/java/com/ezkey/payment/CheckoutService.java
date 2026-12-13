@@ -228,7 +228,7 @@ public class CheckoutService {
 
   // ------------------------------------------------------------------ helpers
 
-  private void requireConfigured(AppProperties.PayHere ph) {
+  void requireConfigured(AppProperties.PayHere ph) {
     if (!ph.isConfigured()) {
       throw new SellerException(503, "PAYMENTS_NOT_CONFIGURED",
           "Payments are not available right now.");

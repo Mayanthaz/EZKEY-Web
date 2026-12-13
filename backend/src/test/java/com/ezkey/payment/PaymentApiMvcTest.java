@@ -117,4 +117,43 @@ class PaymentApiMvcTest {
     mvc.perform(notify("10.1.1.1", sig, "100.00")).andExpect(status().isOk());
     verify(settlement).markPaid(any(), any(), any(), any(), any());
   }
+
+  // ------------------------------------------------------------------ add funds
+
+  private static final String TOP_UP_BODY = "{\"amount\":50,"
+      + "\"first_name\":\"Nimal\",\"last_name\":\"Perera\",\"phone\":\"0771234567\","
+      + "\"address\":\"12 Main St\",\"city\":\"Colombo\",\"country\":\"Sri Lanka\"}";
+
+  @Test
+  void topUpNeedsASignedInUser() throws Exception {
+    mvc.perform(post("/api/checkout/topup")
+            .contentType(MediaType.APPLICATION_JSON).content(TOP_UP_BODY))
+        .andExpect(status().isUnauthorized());
+    verify(data, never()).insert(anyString(), any());
+  }
+
+  @Test
+  void topUpRejectsCrossSitePosts() throws Exception {
+    mvc.perform(post("/api/checkout/topup")
+            .header("Sec-Fetch-Site", "cross-site")
+            .header("Origin", "https://evil.example")
+            .contentType(MediaType.APPLICATION_JSON).content(TOP_UP_BODY))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void topUpAmountIsLimited() throws Exception {
+    for (String amount : new String[] {"0.5", "500.01", "-10", "12.345"}) {
+      mvc.perform(post("/api/checkout/topup")
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(TOP_UP_BODY.replace("\"amount\":50", "\"amount\":" + amount)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.details.amount").exists());
+    }
+  }
+
+  @Test
+  void topUpStatusNeedsASignedInUser() throws Exception {
+    mvc.perform(get("/api/checkout/topups/" + ORDER)).andExpect(status().isUnauthorized());
+  }
 }
