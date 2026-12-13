@@ -123,9 +123,19 @@ public class AppProperties {
     private String companyName = "EZKEY Marketplace";
     private String companyAddress = "";
     private String companyRegistrationNo = "";
+    /** Absolute logo URL for emails; blank means the public email-assets bucket in Supabase. */
+    private String logoUrl = "";
 
     public boolean isConfigured() {
       return notBlank(host) && notBlank(from);
+    }
+
+    public String getLogoUrl() {
+      return logoUrl == null ? "" : logoUrl.trim();
+    }
+
+    public void setLogoUrl(String logoUrl) {
+      this.logoUrl = logoUrl;
     }
 
     public String getHost() {

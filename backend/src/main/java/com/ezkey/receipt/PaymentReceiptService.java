@@ -206,8 +206,26 @@ public class PaymentReceiptService {
       zone = ZoneId.of("Asia/Colombo");
     }
     return new ReceiptEmailTemplate.Branding(props.getSiteUrl(), mail.getCompanyName(),
-        mail.getCompanyAddress(), mail.getCompanyRegistrationNo(), zone);
+        mail.getCompanyAddress(), mail.getCompanyRegistrationNo(), zone, logoUrl());
   }
+
+  /**
+   * Inboxes fetch the logo themselves, so it must be on a public host. Defaults to the public
+   * Supabase Storage bucket "email-assets", which works even while the site runs on localhost.
+   */
+  String logoUrl() {
+    String configured = props.getMail().getLogoUrl();
+    if (!configured.isEmpty()) {
+      return configured;
+    }
+    String supabaseUrl = props.getSupabase().getUrl();
+    if (supabaseUrl == null || supabaseUrl.isBlank()) {
+      return "";
+    }
+    return supabaseUrl.trim().replaceAll("/+$", "") + LOGO_OBJECT;
+  }
+
+  static final String LOGO_OBJECT = "/storage/v1/object/public/email-assets/ezkey-logo.png";
 
   private static JsonNode required(JsonNode row, String what) {
     if (row == null) {
