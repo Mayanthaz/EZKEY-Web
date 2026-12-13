@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const requiredDocuments = [
   { title: "A government ID", desc: "National ID (NIC), driver's license or passport." },
   { title: "A camera", desc: "Phone or webcam for a short selfie video." },
-  { title: "A payout account", desc: "Bank account, PayPal or Stripe in your name." },
+  { title: "A payout account", desc: "Local bank account, PayPal or Stripe in your name." },
   { title: "Legitimate stock", desc: "Keys, licenses or accounts you obtained legally." },
 ];
 

@@ -21,6 +21,14 @@ async function readSessionResponse(response: Response): Promise<SessionResponse>
   try {
     return JSON.parse(text) as SessionResponse;
   } catch {
+    // A non-JSON 5xx means the Next.js proxy could not reach the backend (it answers with a
+    // bare "Internal Server Error"), not that the backend rejected the application.
+    if (response.status >= 500) {
+      return {
+        error:
+          "The verification service is not reachable right now. Please try again in a few minutes.",
+      };
+    }
     return { error: text || "Unable to start verification session." };
   }
 }

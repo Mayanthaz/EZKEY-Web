@@ -17,7 +17,7 @@ import {
 const METHOD_LABEL: Record<string, string> = {
   stripe: "Stripe",
   paypal: "PayPal",
-  bank_transfer: "Bank transfer",
+  bank_transfer: "Local bank transfer",
 };
 
 export default function PayoutsPage() {
