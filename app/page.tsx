@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { PLATFORM_LABELS } from "@/lib/constants";
 import { getCategories, getFeaturedListings } from "@/lib/listings";
-import MarqueeBanner from "@/components/layout/MarqueeBanner";
 import HeroVideoBackground from "@/components/layout/HeroVideoBackground";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { Button } from "@/components/ui/button";
@@ -114,11 +113,6 @@ async function HomeContent() {
         {/* Bottom fade */}
         <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-cyber-dark to-transparent" />
       </section>
-
-      {/* ============================================================
-          MARQUEE BANNER
-          ============================================================ */}
-      <MarqueeBanner />
 
       {/* ============================================================
           CATEGORIES SECTION
