@@ -94,6 +94,8 @@ export default {
         "bounce-soft": "bounce-soft 2s ease-in-out infinite",
         "gradient-shift": "gradient-shift 8s ease infinite",
         "border-glow": "border-glow 3s ease-in-out infinite",
+        "marquee-left": "marquee-left 70s linear infinite",
+        "marquee-right": "marquee-right 62s linear infinite",
       },
       keyframes: {
         "glow-pulse": {
@@ -143,6 +145,14 @@ export default {
         "border-glow": {
           "0%, 100%": { borderColor: "rgba(139, 92, 246, 0.3)" },
           "50%": { borderColor: "rgba(139, 92, 246, 0.8)" },
+        },
+        "marquee-left": {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
+        "marquee-right": {
+          "0%": { transform: "translateX(-50%)" },
+          "100%": { transform: "translateX(0)" },
         },
       },
       backgroundImage: {
