@@ -41,6 +41,9 @@ public class SellerFinanceService {
   private final SellerOrderService orders;
   private final KeyEncryptionService crypto;
   private final SellerSettingsService settings;
+  /** Striped locks (per backend instance, like {@code SellerRateLimiter}). */
+  private final Object[] payoutLocks =
+      java.util.stream.Stream.generate(Object::new).limit(64).toArray();
 
   public SellerFinanceService(
       SellerDataClient data, SellerOrderService orders, KeyEncryptionService crypto,
@@ -69,8 +72,18 @@ public class SellerFinanceService {
     return out;
   }
 
-  /** {@code requestSellerPayout}. */
+  /**
+   * {@code requestSellerPayout}. One request at a time per seller: the "earned from sales" limit is
+   * read before the withdrawal row is written, so two parallel requests could otherwise both pass
+   * it and cash out balance that came from Add funds or refunds.
+   */
   public Map<String, Object> requestPayout(String sellerId, PayoutRequest input) {
+    synchronized (payoutLocks[Math.floorMod(sellerId.hashCode(), payoutLocks.length)]) {
+      return requestPayoutLocked(sellerId, input);
+    }
+  }
+
+  private Map<String, Object> requestPayoutLocked(String sellerId, PayoutRequest input) {
     crypto.requireConfigured(); // the destination is stored encrypted; check before moving money
     BigDecimal amount = Rows.cents(input.amount());
 

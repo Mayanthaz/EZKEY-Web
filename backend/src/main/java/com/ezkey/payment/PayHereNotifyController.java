@@ -29,17 +29,20 @@ public class PayHereNotifyController {
   @PostMapping(consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
   public ResponseEntity<String> notify(HttpServletRequest request) {
     String ip = clientIp(request);
-    // Stop a sender that keeps posting forged notifications before doing any database work.
-    if (rateLimiter.isExhausted(SellerRateLimiter.Limit.PAYHERE_BAD_SIGNATURE, ip)) {
-      return ResponseEntity.status(429).body("Too many requests");
-    }
-
     Map<String, String> params = new LinkedHashMap<>();
     request.getParameterMap().forEach((key, values) -> {
       if (values != null && values.length == 1 && key.length() <= 40) {
         params.put(key, values[0]);
       }
     });
+
+    // Stop a sender that keeps posting forged notifications before doing any database work. The
+    // address can be spoofed or shared (everything may arrive from the Next.js server), so a
+    // correctly signed notification always gets through: forgeries must not block real payments.
+    if (rateLimiter.isExhausted(SellerRateLimiter.Limit.PAYHERE_BAD_SIGNATURE, ip)
+        && !service.isAuthentic(params)) {
+      return ResponseEntity.status(429).body("Too many requests");
+    }
 
     PayHereNotifyService.Result result = service.handle(params, ip);
     return switch (result) {

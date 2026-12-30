@@ -26,6 +26,8 @@ public class SellerRateLimiter {
     PAYOUT(5, Duration.ofHours(1)),
     /** Starting or checking KYC. */
     KYC(10, Duration.ofHours(1)),
+    /** Polling one's own KYC status (each check calls Didit). */
+    KYC_STATUS(30, Duration.ofMinutes(1)),
     /** Starting a PayHere checkout (creates an order and reserves stock). */
     CHECKOUT(10, Duration.ofMinutes(10)),
     /** Reading or cancelling one's own checkout order. */

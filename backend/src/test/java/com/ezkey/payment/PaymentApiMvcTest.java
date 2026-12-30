@@ -47,6 +47,30 @@ class PaymentApiMvcTest {
       + "\"address\":\"12 Main St\",\"city\":\"Colombo\",\"country\":\"Sri Lanka\"}";
 
   @Test
+  void forgedNotificationsCannotBlockSignedOnes() throws Exception {
+    for (int i = 0; i < 20; i++) {
+      mvc.perform(notification("0".repeat(32))).andExpect(status().isBadRequest());
+    }
+    mvc.perform(notification("0".repeat(32))).andExpect(status().isTooManyRequests());
+    mvc.perform(notification(PayHereSigner.notificationSignature(
+            "1239954", ORDER, "10.00", "USD", "2", "mvc-test-secret")))
+        .andExpect(status().isOk());
+  }
+
+  /** From its own address, so the exhausted limit does not leak into other tests. */
+  private static MockHttpServletRequestBuilder notification(String signature) {
+    return post("/api/webhooks/payhere")
+        .with(r -> {
+          r.setRemoteAddr("203.0.113.7");
+          return r;
+        })
+        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        .param("merchant_id", "1239954").param("order_id", ORDER)
+        .param("payhere_amount", "10.00").param("payhere_currency", "USD")
+        .param("status_code", "2").param("md5sig", signature);
+  }
+
+  @Test
   void checkoutNeedsASignedInUser() throws Exception {
     mvc.perform(post("/api/checkout/payhere")
             .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))

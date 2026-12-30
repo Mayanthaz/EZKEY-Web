@@ -29,6 +29,10 @@ public class KycController {
 
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(KycController.class);
 
+  /** Upper bounds for application fields; longer values are refused as an invalid payload. */
+  private static final int MAX_FIELD_LENGTH = 2000;
+  private static final int MAX_LIST_ITEMS = 50;
+
   private final AppProperties props;
   private final SupabaseClient supabase;
   private final DiditService diditService;
@@ -196,6 +200,11 @@ public class KycController {
     if (!SupabaseClient.isUuid(user.id())) {
       return error(401, "Please log in to view seller verification status.");
     }
+    // Every status check calls Didit; cap it per account.
+    if (rateLimiter.tryAcquire(
+        com.ezkey.seller.security.SellerRateLimiter.Limit.KYC_STATUS, user.id()) > 0) {
+      return error(429, "Too many requests. Please try again in a minute.");
+    }
     // Load from seller_verifications (admin REST). A database failure is a 500, not "not found".
     JsonNode verification;
     try {
@@ -282,7 +291,8 @@ public class KycController {
       }
     }
     origin = origin.replaceAll("/+$", "");
-    if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return origin;
+    // Exact host match: "http://localhost.evil.example" must not count as local.
+    if (origin.matches("^http://(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?$")) return origin;
     String siteUrl = props.getSiteUrl();
     return siteUrl != null && !siteUrl.isBlank() ? siteUrl.replaceAll("/+$", "") : origin;
   }
@@ -349,7 +359,9 @@ public class KycController {
 
   private static String str(Map<String, Object> body, String key) {
     Object value = body.get(key);
-    return value instanceof String s && !s.isBlank() ? s.trim() : null;
+    if (!(value instanceof String s) || s.isBlank()) return null;
+    if (s.length() > MAX_FIELD_LENGTH) throw new IllegalArgumentException(key + " is too long");
+    return s.trim();
   }
 
   @SuppressWarnings("unchecked")
@@ -357,7 +369,12 @@ public class KycController {
     Object value = body.get(key);
     if (value instanceof List<?> list) {
       List<String> out = new ArrayList<>();
-      for (Object item : list) if (item instanceof String s) out.add(s);
+      if (list.size() > MAX_LIST_ITEMS) throw new IllegalArgumentException(key + " is too long");
+      for (Object item : list) {
+        if (!(item instanceof String s)) continue;
+        if (s.length() > MAX_FIELD_LENGTH) throw new IllegalArgumentException(key + " is too long");
+        out.add(s);
+      }
       return out;
     }
     return List.of();

@@ -87,6 +87,15 @@ class DiditWebhookSecurityTest {
   }
 
   @Test
+  void oversizedBodyIsRefusedBeforeAnyWork() throws Exception {
+    mvc.perform(post("/api/webhooks/didit")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(new byte[DiditWebhookController.MAX_BODY_BYTES + 1]))
+        .andExpect(status().isPayloadTooLarge());
+    verify(supabase, org.mockito.Mockito.never()).insertWebhookEvent(anyMap());
+  }
+
+  @Test
   void simpleSignatureCannotRedirectTheUpdateToAnotherUser() throws Exception {
     String signature = hmac(now + ":sess-1:Approved:status.updated");
 

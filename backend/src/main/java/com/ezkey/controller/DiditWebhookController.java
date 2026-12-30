@@ -23,6 +23,8 @@ public class DiditWebhookController {
   private static final org.slf4j.Logger log =
       org.slf4j.LoggerFactory.getLogger(DiditWebhookController.class);
 
+  static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+
   private static final Set<String> SESSION_WEBHOOK_TYPES = Set.of("status.updated", "data.updated");
   private static final Set<String> ACCEPTED_WEBHOOK_TYPES = Set.of(
       "status.updated", "data.updated",
@@ -56,7 +58,11 @@ public class DiditWebhookController {
       return error(500, "DIDIT_WEBHOOK_SECRET is not configured.");
     }
 
-    byte[] rawBody = request.getInputStream().readAllBytes();
+    // Anyone can call this before the signature is checked, so never buffer an unbounded body.
+    byte[] rawBody = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
+    if (rawBody.length > MAX_BODY_BYTES) {
+      return error(413, "Webhook body is too large.");
+    }
     String rawBodyText = new String(rawBody, java.nio.charset.StandardCharsets.UTF_8);
 
     // Header names are case-insensitive (Didit may send X-Timestamp or x-timestamp).

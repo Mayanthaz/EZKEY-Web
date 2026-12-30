@@ -13,8 +13,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  *   <li>{@code app/api/kyc/didit/session/route.ts}
  *   <li>{@code app/api/kyc/didit/status/route.ts}
  *   <li>{@code app/api/webhooks/didit/route.ts}
- *   <li>{@code app/auth/callback/route.ts}
- *   <li>{@code app/auth/confirm/route.ts}
  *   <li>{@code lib/didit.ts}, {@code lib/didit-webhook.ts}, {@code lib/seller-verification.ts},
  *       {@code lib/supabase/*}
  * </ul>

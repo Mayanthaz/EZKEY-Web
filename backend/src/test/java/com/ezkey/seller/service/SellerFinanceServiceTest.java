@@ -164,6 +164,44 @@ class SellerFinanceServiceTest {
   }
 
   @Test
+  void parallelPayoutsCannotExceedEarnings() throws Exception {
+    // $20 earned, plenty of topped-up balance: only one of two simultaneous $20 payouts may pass.
+    var paidOut = new java.util.concurrent.atomic.AtomicBoolean();
+    when(data.rows(eq("orders"), anyString())).thenReturn(
+        json("[{\"status\":\"completed\",\"total_price\":20,\"platform_fee\":0}]"));
+    when(data.rows(eq("withdrawals"), anyString())).thenAnswer(inv -> {
+      String rows = paidOut.get() ? "[{\"amount\":20}]" : "[]";
+      Thread.sleep(100);
+      return json(rows);
+    });
+    when(data.firstRow(eq("profiles"), anyString())).thenReturn(json("{\"balance\":500}"));
+    when(data.patch(eq("profiles"), anyString(), any())).thenReturn(json("[{}]"));
+    when(data.insert(eq("withdrawals"), any())).thenAnswer(inv -> {
+      paidOut.set(true);
+      return json("[{\"id\":\"w1\"}]");
+    });
+
+    java.util.concurrent.Callable<Boolean> request = () -> {
+      try {
+        finance.requestPayout(SELLER, payout("20"));
+        return true;
+      } catch (SellerException e) {
+        return false;
+      }
+    };
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      int passed = 0;
+      for (var f : pool.invokeAll(java.util.List.of(request, request))) {
+        passed += f.get() ? 1 : 0;
+      }
+      assertThat(passed).isEqualTo(1);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
   void payoutNeedsSavedBankDetails() throws Exception {
     when(settings.savedBankDetails(anyString())).thenReturn("");
 

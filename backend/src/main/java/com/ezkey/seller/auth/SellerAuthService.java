@@ -17,8 +17,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Port of {@code requireSellerAuth()} from {@code lib/seller/auth.ts}, with the two-stage
- * verification rule: seller access requires {@code profiles.role} {@code seller}/{@code admin}, or
- * a latest verification with {@code application_status = 'verified'} (set only by an admin).
+ * verification rule: seller access requires {@code profiles.role = 'seller'}, which only an admin
+ * approval sets.
  *
  * <p>Added (security): accounts with {@code profiles.status} {@code suspended} or {@code banned}
  * are refused.
@@ -91,14 +91,9 @@ public class SellerAuthService {
 
     // select=* so this keeps working whether or not migration 007 (profiles.status) is applied.
     JsonNode profile = data.firstRow("profiles", "select=*&id=eq." + userId);
-    JsonNode verification =
-        data.firstRow(
-            "seller_verifications",
-            "select=application_status&user_id=eq." + userId + "&order=created_at.desc");
 
     String role = text(profile, "role");
-    String applicationStatus = text(verification, "application_status");
-    if (isBlocked(text(profile, "status")) || !isSellerAllowed(role, applicationStatus)) {
+    if (isBlocked(text(profile, "status")) || !isSellerAllowed(role)) {
       return Result.of(Outcome.FORBIDDEN);
     }
 
@@ -123,9 +118,12 @@ public class SellerAuthService {
     cache.entrySet().removeIf(e -> e.getValue().user().id().equals(userId));
   }
 
-  /** The two-stage rule: only an admin-approved seller passes. */
-  public static boolean isSellerAllowed(String role, String applicationStatus) {
-    return "seller".equals(role) || "verified".equals(applicationStatus);
+  /**
+   * Only {@code profiles.role = 'seller'} counts. Admin approval sets it; an old "verified"
+   * application must not keep access open after an admin changes the account back to buyer.
+   */
+  public static boolean isSellerAllowed(String role) {
+    return "seller".equals(role);
   }
 
   /** A suspended or banned account never gets seller access, whatever its role. */

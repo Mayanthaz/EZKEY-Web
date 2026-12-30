@@ -20,30 +20,15 @@ export default async function SellerDashboardGate({
     redirect("/auth/login");
   }
 
-  const [{ data: profile }, { data: verification, error: verificationError }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("role,is_verified")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("seller_verifications")
-        .select("application_status,status")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
+  // Same rule as the backend (SellerAuthService): only the role an admin approval sets counts,
+  // so a demoted seller loses access even if an old application still says "verified".
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
 
-  const isAuthorized =
-    profile?.role === "seller" ||
-    profile?.is_verified === true ||
-    (!verificationError &&
-      (verification?.application_status === "verified" ||
-        verification?.status === "Approved"));
-
-  if (!isAuthorized) {
+  if (profile?.role !== "seller") {
     redirect("/become-a-seller");
   }
 

@@ -100,14 +100,12 @@ class SellerAuthInterceptorTest {
 
   @Test
   void accessRuleIsTwoStage() {
-    assertThat(SellerAuthService.isSellerAllowed("seller", null)).isTrue();
+    assertThat(SellerAuthService.isSellerAllowed("seller")).isTrue();
     // Admins live in public.admins now; profiles.role is only buyer or seller.
-    assertThat(SellerAuthService.isSellerAllowed("admin", null)).isFalse();
-    assertThat(SellerAuthService.isSellerAllowed("buyer", "verified")).isTrue();
-    // Didit approval alone ("submitted", waiting for admin) is not enough any more.
-    assertThat(SellerAuthService.isSellerAllowed("buyer", "submitted")).isFalse();
-    assertThat(SellerAuthService.isSellerAllowed("buyer", "pending")).isFalse();
-    assertThat(SellerAuthService.isSellerAllowed(null, null)).isFalse();
+    assertThat(SellerAuthService.isSellerAllowed("admin")).isFalse();
+    // An admin who sets a seller back to buyer removes access, whatever their old application says.
+    assertThat(SellerAuthService.isSellerAllowed("buyer")).isFalse();
+    assertThat(SellerAuthService.isSellerAllowed(null)).isFalse();
   }
 
   @Test

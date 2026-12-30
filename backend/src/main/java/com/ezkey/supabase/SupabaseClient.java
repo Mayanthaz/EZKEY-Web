@@ -3,7 +3,6 @@ package com.ezkey.supabase;
 import com.ezkey.config.AppProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -107,79 +106,6 @@ public class SupabaseClient {
       return null;
     }
   }
-
-  /** Exchange OAuth code for session — port of {@code supabase.auth.exchangeCodeForSession(code)}. */
-  public ExchangeResult exchangeCodeForSession(String code) {
-    try {
-      String url = props.getSupabase().getUrl();
-      String anonKey = props.getSupabase().getAnonKey();
-      ObjectNode payload = objectMapper.createObjectNode();
-      payload.put("auth_code", code);
-      HttpRequest req =
-          HttpRequest.newBuilder()
-              .uri(URI.create(url + "/auth/v1/token?grant_type=pkce"))
-              .header("apikey", anonKey)
-              .header("Content-Type", "application/json")
-              .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-              .timeout(Duration.ofSeconds(15))
-              .build();
-      HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-      if (res.statusCode() == 200) {
-        JsonNode body = objectMapper.readTree(res.body());
-        String accessToken = body.path("access_token").asText(null);
-        String refreshToken = body.path("refresh_token").asText(null);
-        return new ExchangeResult(true, accessToken, refreshToken, null);
-      }
-      JsonNode err = null;
-      try {
-        err = objectMapper.readTree(res.body());
-      } catch (Exception ignored) {}
-      String msg = err != null ? err.path("msg").asText(err.path("error_description").asText(res.body())) : res.body();
-      return new ExchangeResult(false, null, null, msg);
-    } catch (Exception e) {
-      return new ExchangeResult(false, null, null, e.getMessage());
-    }
-  }
-
-  public record ExchangeResult(
-      boolean success, String accessToken, String refreshToken, String error) {}
-
-  /** Verify OTP — port of {@code supabase.auth.verifyOtp({ token_hash, type })}. */
-  public VerifyOtpResult verifyOtp(String tokenHash, String type) {
-    try {
-      String url = props.getSupabase().getUrl();
-      String anonKey = props.getSupabase().getAnonKey();
-      ObjectNode payload = objectMapper.createObjectNode();
-      payload.put("token_hash", tokenHash);
-      payload.put("type", type);
-      HttpRequest req =
-          HttpRequest.newBuilder()
-              .uri(URI.create(url + "/auth/v1/verify"))
-              .header("apikey", anonKey)
-              .header("Content-Type", "application/json")
-              .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-              .timeout(Duration.ofSeconds(15))
-              .build();
-      HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-      if (res.statusCode() == 200) {
-        JsonNode body = objectMapper.readTree(res.body());
-        String accessToken = body.path("access_token").asText(null);
-        String refreshToken = body.path("refresh_token").asText(null);
-        return new VerifyOtpResult(true, accessToken, refreshToken, null);
-      }
-      String msg = res.body();
-      try {
-        JsonNode err = objectMapper.readTree(res.body());
-        msg = err.path("msg").asText(err.path("error_description").asText(msg));
-      } catch (Exception ignored) {}
-      return new VerifyOtpResult(false, null, null, msg);
-    } catch (Exception e) {
-      return new VerifyOtpResult(false, null, null, e.getMessage());
-    }
-  }
-
-  public record VerifyOtpResult(
-      boolean success, String accessToken, String refreshToken, String error) {}
 
   // -------------------------------------------------------------------------
   // PostgREST helpers (service_role)

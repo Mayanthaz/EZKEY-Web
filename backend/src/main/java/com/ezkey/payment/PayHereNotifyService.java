@@ -58,6 +58,18 @@ public class PayHereNotifyService {
     this.topUps = topUps;
   }
 
+  /** True when the notification is for our merchant id and correctly signed. No database work. */
+  public boolean isAuthentic(Map<String, String> p) {
+    AppProperties.PayHere ph = props.getPayhere();
+    String merchantId = p.get("merchant_id");
+    return ph.isConfigured()
+        && merchantId != null
+        && ph.getMerchantId().equals(merchantId.trim())
+        && PayHereSigner.isValidNotification(
+            merchantId, p.get("order_id"), p.get("payhere_amount"), p.get("payhere_currency"),
+            p.get("status_code"), p.get("md5sig"), ph.getMerchantSecret());
+  }
+
   public Result handle(Map<String, String> p, String remoteIp) {
     AppProperties.PayHere ph = props.getPayhere();
     if (!ph.isConfigured()) {
