@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import { PLATFORM_LABELS } from "@/lib/constants";
 import { getCategories, getFeaturedListings } from "@/lib/listings";
-import MarqueeBanner from "@/components/layout/MarqueeBanner";
 import HeroVideoBackground from "@/components/layout/HeroVideoBackground";
+import MarqueeBanner from "@/components/layout/MarqueeBanner";
 import { ProductThumbnail } from "@/components/marketplace/ProductThumbnail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -116,9 +116,9 @@ async function HomeContent() {
       </section>
 
       {/* ============================================================
-          MARQUEE BANNER
+          MARQUEE BANNER: what we sell
           ============================================================ */}
-      <MarqueeBanner />
+      <MarqueeBanner categories={allCategories} />
 
       {/* ============================================================
           CATEGORIES SECTION
